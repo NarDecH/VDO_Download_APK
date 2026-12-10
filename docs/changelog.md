@@ -2,6 +2,14 @@
 
 รูปแบบอ้างอิง [Keep a Changelog](https://keepachangelog.com/th/1.1.0/) และใช้ [Semantic Versioning](https://semver.org/th/)
 
+## [1.9.32] — 2026-12-10
+
+### การเปลี่ยนแปลง
+- จำล็อกอินข้ามการเปิดโปรแกรมใหม่: หน้าต่างเดสก์ท็อปเก็บโปรไฟล์ Edge ไว้ที่ %APPDATA%\VDOGrabber\webview แทนโฟลเดอร์ชั่วคราว คุกกี้และ localStorage จึงไม่หายเมื่อปิดแอป (เดิม pywebview เป็น private mode จึงต้องล็อกอินใหม่ทุกครั้ง)
+- Android เขียนคุกกี้ลงดิสก์เมื่อ activity หยุด (CookieManager.flush) พร้อม event cookie_flush_error เมื่อเขียนไม่สำเร็จ และยังไม่มีโค้ดใดลบคุกกี้ของผู้ใช้
+- selftest ยังรันแบบ private จึงไม่แตะล็อกอินจริง และเพิ่ม unit test browser_profile_persists กันการตั้งค่ากลับเป็น private
+
+
 ## [1.9.31] — 2026-12-10
 
 ### การเปลี่ยนแปลง

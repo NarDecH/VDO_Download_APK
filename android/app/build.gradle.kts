@@ -13,8 +13,8 @@ android {
         applicationId = "com.vdograbber.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 57
-        versionName = "1.9.31"
+        versionCode = 58
+        versionName = "1.9.32"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
