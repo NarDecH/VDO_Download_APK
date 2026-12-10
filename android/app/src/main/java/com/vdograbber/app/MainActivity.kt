@@ -30,8 +30,11 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.google.android.material.snackbar.Snackbar
 import kotlin.concurrent.thread
 
@@ -115,6 +118,7 @@ class MainActivity : AppCompatActivity() {
         FileLog.app("INFO", "app", "VDO Grabber 1.9.29 starting (Android ${Build.VERSION.RELEASE}, ${Build.MODEL})")
         FileLog.event("app_start", mapOf("device" to Build.MODEL, "api" to Build.VERSION.SDK_INT))
         setContentView(R.layout.activity_main)
+        applySystemBarInsets()
 
         // Stream service reports "Unsupported URL" pages so the user can
         // open them in this WebView and let the detector catch the stream
@@ -222,6 +226,22 @@ class MainActivity : AppCompatActivity() {
             setOnLongClickListener { showFavoritesSheet(); true }
         }
         chipMedia.setOnClickListener { showMediaSheet() }
+
+        // v1.9.30: targetSdk 36 turns predictive back on by default on Android
+        // 16, where onBackPressed() is no longer called - the dispatcher keeps
+        // "back goes through WebView history" working on every API level.
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (web.canGoBack()) {
+                    web.goBack()
+                } else {
+                    // nothing left in the WebView: let the system close the app
+                    isEnabled = false
+                    onBackPressedDispatcher.onBackPressed()
+                    isEnabled = true
+                }
+            }
+        })
         urlBox.setOnEditorActionListener { _, _, event ->
             if (event == null || event.action == KeyEvent.ACTION_DOWN) {
                 navigate(urlBox.text.toString()); true
@@ -639,7 +659,18 @@ class MainActivity : AppCompatActivity() {
         // v1.6.0: one-shot ล้างทั้งหมด chip on the finished tab (kept out of
         // item rows so it cannot scroll away with the list)
         container.findViewWithTag<View>(TAG_CLEAR_ALL)?.let { container.removeView(it) }
+        container.findViewWithTag<View>(TAG_CHECK_ALL)?.let { container.removeView(it) }
         if (sheetTab == TAB_DONE && dls.isNotEmpty()) {
+            // v1.9.30: check every finished file and remux the damaged ones
+            container.addView(TextView(this).apply {
+                tag = TAG_CHECK_ALL
+                text = getString(R.string.check_all)
+                background = ContextCompat.getDrawable(this@MainActivity, R.drawable.chip_bg)
+                setTextColor(0xFF111629.toInt())
+                textSize = 13f
+                setPadding(26, 12, 26, 12)
+                setOnClickListener { checkAllDownloads() }
+            })
             container.addView(TextView(this).apply {
                 tag = TAG_CLEAR_ALL
                 text = getString(R.string.clear_all)
@@ -866,6 +897,42 @@ class MainActivity : AppCompatActivity() {
         return row
     }
 
+    /**
+     * v1.9.30: ตรวจสอบ/ซ่อม - check every file in Downloads/VDOGrabber and
+     * remux the damaged ones (stream copy, no re-encode). Runs off the UI
+     * thread; MediaStore rows are read into the cache and written back to the
+     * same URI, so the gallery entry keeps its name.
+     */
+    private fun checkAllDownloads() {
+        val dls = DownloadCleaner.systemList(this)
+        if (dls.isEmpty()) return
+        Toast.makeText(this, getString(R.string.check_started, dls.size), Toast.LENGTH_SHORT).show()
+        FileLog.event("media_check_start", mapOf("files" to dls.size))
+        thread(name = "media-check") {
+            var checked = 0
+            var damaged = 0
+            var fixed = 0
+            var failed = 0
+            for (d in dls) {
+                val out = MediaRepair.checkCandidate(this, d.uri, d.raw, d.name)
+                if (!out.readable) continue
+                checked++
+                if (out.wasDamaged) damaged++
+                if (out.repaired) fixed++ else if (out.wasDamaged) failed++
+            }
+            FileLog.event("media_check_done", mapOf(
+                "checked" to checked, "damaged" to damaged,
+                "repaired" to fixed, "failed" to failed))
+            FileLog.app("INFO", "dl", "media check: $checked files, $damaged damaged, $fixed repaired, $failed failed")
+            runOnUiThread {
+                val msg = if (damaged == 0) getString(R.string.check_all_ok, checked)
+                          else getString(R.string.check_result, checked, damaged, fixed, failed)
+                Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+                renderSheet()
+            }
+        }
+    }
+
     /** v1.6.0: confirm, then delete EVERY finished download (single dialog
      *  covers the whole tab; honest ลบแล้ว N/M toast for ghost rows). */
     private fun clearAllDownloads() {
@@ -1045,8 +1112,22 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    override fun onBackPressed() {
-        if (web.canGoBack()) web.goBack() else super.onBackPressed()
+    /**
+     * v1.9.30: apps targeting Android 16 (API 36) are forced edge-to-edge, so
+     * the WebView and the two bottom bars would sit under the status bar and
+     * the navigation bar. Pad the root by the system bars, and by the keyboard
+     * when it is taller (adjustResize alone is not enough once edge-to-edge is
+     * enforced).
+     */
+    private fun applySystemBarInsets() {
+        val root = findViewById<View>(R.id.root)
+        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            v.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, ime.bottom))
+            insets
+        }
+        ViewCompat.requestApplyInsets(root)
     }
 
     override fun onDestroy() {
@@ -1065,6 +1146,9 @@ class MainActivity : AppCompatActivity() {
 
         /** v1.6.0: tag of the ล้างทั้งหมด chip inside the sheet container. */
         private const val TAG_CLEAR_ALL = "clear_all_chip"
+
+        /** v1.9.30: tag of the ตรวจสอบ/ซ่อม chip inside the sheet container. */
+        private const val TAG_CHECK_ALL = "check_all_chip"
 
         /** Shown after repeated renderer deaths on the same page. */
         private const val ERROR_PAGE_HTML = """<!doctype html>

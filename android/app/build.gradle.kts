@@ -12,7 +12,7 @@ android {
     defaultConfig {
         applicationId = "com.vdograbber.app"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 55
         versionName = "1.9.29"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

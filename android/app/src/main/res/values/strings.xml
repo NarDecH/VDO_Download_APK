@@ -86,5 +86,10 @@
     <string name="paused_meta">พักไว้ %1$s · ไฟล์ชั่วคราว %2$d ไฟล์</string>
     <string name="paused_deleted_toast">ลบไฟล์ชั่วคราวแล้ว %1$d ไฟล์</string>
     <string name="refresh">รีเฟรช</string>
+    <!-- v1.9.30: integrity check + repair of finished downloads -->
+    <string name="check_all">🩺 ตรวจสอบ/ซ่อม</string>
+    <string name="check_started">กำลังตรวจสอบ %1$d ไฟล์…</string>
+    <string name="check_all_ok">ตรวจสอบแล้ว %1$d ไฟล์ — ทุกไฟล์สมบูรณ์</string>
+    <string name="check_result">ตรวจสอบ %1$d ไฟล์ — เสีย %2$d — ซ่อมได้ %3$d, ซ่อมไม่ได้ %4$d</string>
     <string name="render_gone">หน้าเว็บนี้ทำให้ตัวแสดงผลล่ม — ป้อน URL อื่นในช่องด้านล่างได้เลย</string>
 </resources>

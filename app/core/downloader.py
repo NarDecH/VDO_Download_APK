@@ -213,6 +213,90 @@ def verify_download(path: str, ffprobe: str = "", runner=None) -> dict:
     return result
 
 
+# v1.9.30: containers that take the MP4-only faststart flag (see remux_args)
+FASTSTART_EXTS = (".mp4", ".m4v", ".mov", ".3gp")
+
+
+def remux_args(input_path: str, output_path: str) -> list[str]:
+    """ffmpeg args that rebuild a clean container without re-encoding.
+
+    A stream copy keeps the original quality and is fast; the fresh
+    container fixes a broken header, a TS/FLV payload saved under .mp4 and a
+    missing faststart index. `-movflags` exists only on the mov/mp4 muxers,
+    so a .webm/.mkv target gets the copy without it.
+    """
+    args = ["-hide_banner", "-nostdin", "-y", "-err_detect", "ignore_err",
+            "-i", input_path, "-map", "0:v?", "-map", "0:a?", "-c", "copy"]
+    if os.path.splitext(output_path)[1].lower() in FASTSTART_EXTS:
+        args += ["-movflags", "+faststart"]
+    return args + [output_path]
+
+
+def repair_download(path: str, ffmpeg_dir: str = "", runner=None) -> dict:
+    """Rebuild a damaged media file in place and report the real outcome.
+
+    Desktop twin of Android's MediaRepair.repairTo: remux into a sibling
+    `<stem>.repaired.<ext>` with a stream copy, then swap it over the
+    original only when the result passes verify_download(). The original
+    file is never touched on failure, and a file whose media DATA is already
+    lost stays an error instead of being reported as fixed.
+    """
+    p = str(path or "")
+    out = {"ok": False, "path": p, "size": 0, "error": ""}
+    if not p or not os.path.isfile(p):
+        out["error"] = "ไม่พบไฟล์"
+        return out
+    d = str(ffmpeg_dir or "")
+    exe = os.path.join(d, "ffmpeg.exe") if d else ""
+    probe = os.path.join(d, "ffprobe.exe") if d else ""
+    if not exe or not os.path.isfile(exe):
+        out["error"] = "ไม่พบ ffmpeg"
+        return out
+    stem, ext = os.path.splitext(p)
+    tmp = stem + ".repaired" + (ext or ".mp4")
+    try:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+    except OSError:
+        pass
+    try:
+        res = (runner or subprocess.run)(
+            [exe] + remux_args(p, tmp), capture_output=True, text=True, timeout=900,
+            encoding="utf-8", errors="replace",
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except Exception as e:  # noqa: BLE001 - a missing engine is not a fixed file
+        out["error"] = "ffmpeg เรียกไม่สำเร็จ: %r" % e
+        return out
+    try:
+        size = os.path.getsize(tmp)
+    except OSError:
+        size = 0
+    if res.returncode != 0 or size <= 0:
+        lines = [ln.strip() for ln in ((res.stderr or "") + "\n" + (res.stdout or "")).splitlines() if ln.strip()]
+        out["error"] = (lines[-1] if lines else "ffmpeg exit %s" % res.returncode)[:200]
+        try:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+        except OSError:
+            pass
+        return out
+    verdict = verify_download(tmp, probe)
+    if not verdict["ok"]:
+        out["error"] = verdict["error"] or "ผลลัพธ์ยังเปิดไม่ได้"
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        return out
+    try:
+        os.replace(tmp, p)
+    except OSError as e:
+        out["error"] = "แทนที่ไฟล์เดิมไม่ได้: %r" % e
+        return out
+    out.update(ok=True, size=os.path.getsize(p))
+    return out
+
+
 class Job:
     _attrs = ("url", "title", "kind", "format_id", "page_url", "referrer",
               "ext", "title_base", "page_title")
@@ -749,18 +833,38 @@ class DownloadManager:
             # v1.9.28: a finished engine run is not proof of a playable file -
             # verify the container/streams before reporting success
             ff_dir = self.engines.ffmpeg_path()
-            verdict = verify_download(
-                job.filepath, os.path.join(ff_dir, "ffprobe.exe") if ff_dir else "")
+            ffprobe = os.path.join(ff_dir, "ffprobe.exe") if ff_dir else ""
+            verdict = verify_download(job.filepath, ffprobe)
+            repaired = False
             if not verdict["ok"]:
-                job.status = "error"
-                job.error = "ไฟล์ที่ดาวน์โหลดมาไม่สมบูรณ์: %s" % verdict["error"]
                 self.log.log("download verify failed #%s: %s" % (job.id, verdict["error"]),
                              level="error", event="download_verify_failed",
                              id=job.id, url=job.url, filepath=job.filepath,
                              bytes=verdict["size"], checked=verdict["checked"],
                              error=verdict["error"][:300])
-                self.push_ui("download_update", job.public())
-                return
+                # v1.9.30: a damaged container is repairable - try one no-recode
+                # remux before the job is reported as failed
+                fix = repair_download(job.filepath, ff_dir or "")
+                if fix["ok"]:
+                    verdict = verify_download(job.filepath, ffprobe)
+                    repaired = verdict["ok"]
+                    self.log.log("download repaired #%s: %s (%s, %d bytes)"
+                                 % (job.id, job.filepath, verdict["checked"], fix["size"]),
+                                 event="download_repaired", id=job.id, url=job.url,
+                                 filepath=job.filepath, bytes=fix["size"],
+                                 container=verdict["format"],
+                                 duration=round(verdict["duration"], 2),
+                                 streams=verdict["streams"])
+                else:
+                    self.log.log("download repair failed #%s: %s" % (job.id, fix["error"]),
+                                 level="error", event="download_repair_failed",
+                                 id=job.id, url=job.url, filepath=job.filepath,
+                                 error=fix["error"][:300])
+                if not verdict["ok"]:
+                    job.status = "error"
+                    job.error = "ไฟล์ที่ดาวน์โหลดมาไม่สมบูรณ์และซ่อมไม่ได้: %s" % verdict["error"]
+                    self.push_ui("download_update", job.public())
+                    return
             self.log.log("download verified #%s: %s (%s, %d bytes, %.1fs, %d streams)"
                          % (job.id, job.filepath, verdict["checked"], verdict["size"],
                             verdict["duration"], verdict["streams"]),
@@ -768,7 +872,7 @@ class DownloadManager:
                          filepath=job.filepath, bytes=verdict["size"],
                          checked=verdict["checked"], container=verdict["format"],
                          duration=round(verdict["duration"], 2), streams=verdict["streams"],
-                         note=verdict["note"])
+                         repaired=repaired, note=verdict["note"])
             self.log.log("download done #%s -> %s" % (job.id, job.filepath or "(file name unknown)"),
                          event="download_done", id=job.id, url=job.url, filepath=job.filepath,
                          seconds=round(job.finished - job.created, 1), bytes=job.total)

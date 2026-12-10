@@ -228,7 +228,7 @@ class StreamDownloadService : Service() {
                 // delete it under the running job (field log Errno 2).
                 // publishableFile takes the biggest real file: a merged mp4
                 // always dwarfs yt-dlp's state bookkeeping.
-                val file = StreamArgs.publishableFile(jobDir)
+                var file = StreamArgs.publishableFile(jobDir)
                 if (file == null) {
                     // v1.3.5: the engine exited 0 but produced no file (any
                     // cause) - diagnose from machine facts instead of
@@ -241,16 +241,44 @@ class StreamDownloadService : Service() {
                 }
                 // v1.9.28: exit 0 is not proof of a playable file - check the
                 // final container before publishing it as a success
-                val verdict = verifyMedia(file)
-                if (verdict.isNotEmpty()) {
+                // v1.9.30: the check now also probes the last 2s with ffmpeg,
+                // and a damaged container is REMUXED instead of discarded
+                var verdict = MediaRepair.inspect(file)
+                var probe = if (verdict.ok) MediaRepair.probeError(this@StreamDownloadService, file) else ""
+                if (!verdict.ok || probe.isNotEmpty()) {
+                    val reason = if (!verdict.ok) verdict.detail else probe
                     FileLog.event("download_verify_failed", mapOf(
                         "url" to url.take(200), "file" to file.name,
-                        "bytes" to file.length(), "error" to verdict.take(200)))
-                    FileLog.app("ERROR", "dl", "stream download file is incomplete: $verdict")
-                    finishNotification(false, verdict)
-                    notifyMainActivity(false, "")
-                    stopSelfResult(startId)
-                    return@launch
+                        "bytes" to file.length(), "error" to reason.take(200)))
+                    FileLog.app("WARN", "dl", "stream download file is damaged, repairing: $reason")
+                    val (fixed, fixErr) = MediaRepair.repairInPlace(this@StreamDownloadService, file)
+                    if (!fixed) {
+                        FileLog.event("download_repair_failed", mapOf(
+                            "url" to url.take(200), "file" to file.name,
+                            "reason" to reason.take(200), "error" to fixErr.take(200)))
+                        FileLog.app("ERROR", "dl", "stream download file is incomplete: $reason (repair: $fixErr)")
+                        finishNotification(false, reason)
+                        notifyMainActivity(false, "")
+                        stopSelfResult(startId)
+                        return@launch
+                    }
+                    FileLog.event("download_repaired", mapOf(
+                        "url" to url.take(200), "file" to file.name,
+                        "bytes" to file.length(), "reason" to reason.take(200)))
+                    FileLog.app("INFO", "dl", "stream download repaired: ${file.name}")
+                    verdict = MediaRepair.inspect(file)
+                    probe = if (verdict.ok) MediaRepair.probeError(this@StreamDownloadService, file) else ""
+                    if (!verdict.ok || probe.isNotEmpty()) {
+                        val still = if (!verdict.ok) verdict.detail else probe
+                        FileLog.event("download_repair_failed", mapOf(
+                            "url" to url.take(200), "file" to file.name,
+                            "reason" to still.take(200)))
+                        FileLog.app("ERROR", "dl", "stream download still unplayable after repair: $still")
+                        finishNotification(false, still)
+                        notifyMainActivity(false, "")
+                        stopSelfResult(startId)
+                        return@launch
+                    }
                 }
                 FileLog.event("download_verify", mapOf(
                     "url" to url.take(200), "file" to file.name, "bytes" to file.length()))
@@ -404,30 +432,6 @@ class StreamDownloadService : Service() {
         var n = 2
         while (taken("$stem ($n)$ext")) n++
         return "$stem ($n)$ext"
-    }
-
-    /**
-     * v1.9.28: container-level integrity check for a finished HLS/DASH job.
-     * Desktop parity: fail only when the container cannot be opened (the
-     * ffprobe non-zero-exit equivalent) or holds no audio/video stream -
-     * an unusual duration is informational, never an error.
-     * Returns "" when the file looks complete, otherwise the reason in Thai.
-     */
-    private fun verifyMedia(file: File): String {
-        if (!file.exists() || file.length() <= 0L) return "ไฟล์ว่าง (0 ไบต์)"
-        val mmr = android.media.MediaMetadataRetriever()
-        return try {
-            mmr.setDataSource(file.absolutePath)
-            val hasVideo = mmr.extractMetadata(
-                android.media.MediaMetadataRetriever.METADATA_KEY_HAS_VIDEO) == "yes"
-            val hasAudio = mmr.extractMetadata(
-                android.media.MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) == "yes"
-            if (!hasVideo && !hasAudio) "ไม่พบสตรีมวิดีโอ/เสียงในไฟล์" else ""
-        } catch (e: Exception) {
-            "เปิดไฟล์ไม่ได้: ${e.javaClass.simpleName}"
-        } finally {
-            try { mmr.release() } catch (_: Exception) {}
-        }
     }
 
     /** Return [base], or `base (2)`, `(3)`, ... while files `stem.*` exist. */

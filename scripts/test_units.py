@@ -355,6 +355,61 @@ def test_verify_download() -> bool:
     return True
 
 
+def test_repair_download() -> bool:
+    import tempfile
+    from core.downloader import remux_args, repair_download
+
+    d = tempfile.mkdtemp(prefix="vg-repair-")
+    # nothing to repair: no file, and no engine to repair it with
+    assert not repair_download(os.path.join(d, "missing.mp4"), d)["ok"]
+
+    src = os.path.join(d, "clip.mp4")
+    with open(src, "wb") as fh:
+        fh.write(b"\x00\x00\x00\x18ftypisom" + b"\x00" * 64)
+    r = repair_download(src, d)
+    assert not r["ok"] and "ffmpeg" in r["error"], r
+    assert os.path.getsize(src) > 0  # untouched
+
+    for tool in ("ffmpeg.exe", "ffprobe.exe"):
+        open(os.path.join(d, tool), "wb").close()
+
+    seen = {}
+
+    def good(cmd, **kw):
+        seen["cmd"] = cmd
+        with open(cmd[-1], "wb") as fh:
+            fh.write(b"\x00\x00\x00\x18ftypmp42" + b"\x00" * 64)
+        return _FakeProbe()
+
+    r = repair_download(src, d, runner=good)
+    assert r["ok"], r
+    # a stream copy, never a re-encode, and the temp file is swapped in
+    assert seen["cmd"][0].endswith("ffmpeg.exe") and seen["cmd"][1:3] == ["-hide_banner", "-nostdin"]
+    assert "-c" in seen["cmd"] and "copy" in seen["cmd"] and "+faststart" in seen["cmd"]
+    assert seen["cmd"][-1] == os.path.join(d, "clip.repaired.mp4")
+    assert os.path.getsize(src) > 0 and not os.path.exists(seen["cmd"][-1])
+
+    # a failed remux keeps the original and reports the engine's reason
+    def bad(cmd, **kw):
+        return _FakeProbe(returncode=1, stderr="moov atom not found")
+
+    r = repair_download(src, d, runner=bad)
+    assert not r["ok"] and "moov" in r["error"], r
+    assert os.path.getsize(src) > 0
+
+    # an empty remux output is a failure, not a fixed file
+    def empty(cmd, **kw):
+        open(cmd[-1], "wb").close()
+        return _FakeProbe()
+
+    assert not repair_download(src, d, runner=empty)["ok"]
+
+    # mp4-only flags stay off a webm/mkv target
+    assert "+faststart" not in remux_args("a.webm", "b.webm")
+    assert "+faststart" in remux_args("a.mkv", "b.mp4")
+    return True
+
+
 # ------------------------------------ stale engine warning (v1.9.23)
 def test_engine_version_age() -> bool:
     import datetime as _dt
@@ -1495,6 +1550,7 @@ def main() -> int:
         "unique_stem": test_unique_stem,
         "unique_download_stem": test_unique_download_stem,
         "verify_download": test_verify_download,
+        "repair_download": test_repair_download,
         "engine_version_age": test_engine_version_age,
         "analyze_events_engine_age": test_analyze_events_engine_age,
         "analyze_events_login_cookie": test_analyze_events_login_required_cookie_triage,
