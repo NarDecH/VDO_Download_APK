@@ -2,6 +2,17 @@
 
 รูปแบบอ้างอิง [Keep a Changelog](https://keepachangelog.com/th/1.1.0/) และใช้ [Semantic Versioning](https://semver.org/th/)
 
+## [1.9.30] — 2026-12-10
+
+### การเปลี่ยนแปลง
+- เพิ่มปุ่มดาวน์โหลดลอยบนวิดีโอที่ตรวจพบ ทั้ง Android และ Desktop: กดแล้วดาวน์โหลดลิงก์จริงของวิดีโอทันที และไม่แสดงปุ่มเมื่อต้นทางเป็น blob:/MSE ที่เอนจินเข้าถึงไม่ได้
+- ปุ่มลอยทำงานกับวิดีโอใน same-origin iframe ด้วย: ปุ่มในกรอบส่ง URL ของวิดีโอในกรอบ แต่ใช้หน้าเว็บหลักเป็น page_url
+- ฝั่ง Desktop วางปุ่มที่ 52px เพื่อไม่ทับ toolbar
+- Android: targetSdk 36, edge-to-edge พร้อม inset ของแป้นพิมพ์ และปุ่ม back ผ่าน OnBackPressedDispatcher
+- ตรวจและซ่อมไฟล์วิดีโออัตโนมัติหลังดาวน์โหลดด้วย ffmpeg remux ทั้งสองแพลตฟอร์ม พร้อม event download_repaired และปุ่ม 🩺 ตรวจสอบ/ซ่อมในรายการ
+- เพิ่มเทสต์ DetectorOverlayE2E (ปุ่มลอยในหน้าเดียวและใน iframe) และ detector_overlay_button ที่บังคับให้ตัวตรวจจับสองฝั่งมี marker ตรงกัน
+
+
 ## [1.9.29] — 2026-11-23
 
 ### การเปลี่ยนแปลง
