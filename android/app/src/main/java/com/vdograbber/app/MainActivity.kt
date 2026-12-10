@@ -107,6 +107,26 @@ class MainActivity : AppCompatActivity() {
                 FileLog.event("bridge_error", mapOf("error" to t.toString().take(300)))
             }
         }
+
+        /**
+         * v1.9.31: the floating button the detector draws over the playing
+         * <video>. It sends the video's own URL, so the download takes the
+         * exact same route (direct file / yt-dlp stream) as the sheet row.
+         */
+        @JavascriptInterface
+        fun downloadOverlay(json: String) {
+            try {
+                val o = org.json.JSONObject(json)
+                val url = o.optString("url")
+                if (url.isEmpty()) return
+                FileLog.event("overlay_download_tap", mapOf("url" to url.take(200)))
+                FileLog.app("INFO", "dl", "overlay download tapped: $url")
+                runOnUiThread { tryDownload(url, o.optString("title")) }
+            } catch (t: Throwable) {
+                FileLog.app("ERROR", "detect", "downloadOverlay failed: $t")
+                FileLog.event("bridge_error", mapOf("error" to t.toString().take(300)))
+            }
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
