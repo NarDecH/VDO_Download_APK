@@ -605,6 +605,32 @@ def test_pair_sync_guard() -> bool:
     return True
 
 
+# --------------------------------------- overlay button (v1.9.31)
+def test_detector_overlay_button() -> bool:
+    """The floating download button must exist on both detector twins and
+    reach the right bridge on each side (pywebview on desktop, the JS
+    interface on Android)."""
+    import core.detector as detector
+
+    js = detector.DETECT_JS
+    assert "__vg_dl_btn" in js, "desktop detector draws the overlay button"
+    assert "ovInstall" in js and "__vgOverlayTap" in js, "desktop overlay helpers"
+    assert "contentDocument" in js, "overlay reaches same-origin iframes"
+    assert "download_start" in js, "desktop button calls the pywebview api"
+    assert "AndroidBridge" not in js, "desktop must not call the Android bridge"
+    # blob:/MSE sources get no button - the engine cannot fetch them
+    assert "/^https?:/i.test(src)" in js, "overlay only shows for http(s) sources"
+    # the toolbar is 44px tall; the button must not sit under it
+    assert "Math.max(52, r.top + 8)" in js, "desktop overlay clears the toolbar"
+
+    android = detector._android_inject_js()
+    assert "__vg_dl_btn" in android and "ovInstall" in android, \
+        "Android detector draws the overlay button"
+    assert "AndroidBridge.downloadOverlay" in android, "Android button hits the bridge"
+    assert "pywebview" not in android, "Android must not call the desktop api"
+    return True
+
+
 # ------------------------------------------- sieve scrape API (v1.3.0)
 def _sieve_fake_transport(script):
     """Record requests; return (calls, transport). `script` entries are either
@@ -1560,6 +1586,7 @@ def main() -> int:
         "exclusion_matcher": test_exclusion_matcher,
         "exclusion_transfer": test_exclusion_transfer,
         "pair_sync_guard": test_pair_sync_guard,
+        "detector_overlay_button": test_detector_overlay_button,
         "analyze_events_parse_and_diagnose": test_analyze_events_parsing_and_diagnosis,
         "analyze_events_clean_log": test_analyze_events_clean_log_has_no_known_problem,
         "analyze_events_cli": test_analyze_events_cli_missing_file_and_filter,

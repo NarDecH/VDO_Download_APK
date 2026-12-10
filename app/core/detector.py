@@ -222,12 +222,105 @@ DETECT_JS = r"""
     return null;
   }
 
+  // ---- floating download button over the playing video (v1.9.31) --------
+  // Twin of the Android Detector.INJECT_JS button: the media panel lists
+  // every URL the page hides, and this button puts the download action on the
+  // video the user is watching. Only a real http(s) source gets a button a
+  // blob:/MSE player has no URL the engine can reach. Same-origin iframes get
+  // their own button (position:fixed is relative to the frame's viewport).
+  const BTN_ID = '__vg_dl_btn';
+  function ovKind(u) {
+    const m = String(u).match(/\.(m3u8|mpd)(\?|#|$)/i);
+    return m ? m[1].toLowerCase() : 'media';
+  }
+  function pickVideo(doc, win) {
+    let best = null, bestArea = 0;
+    try {
+      doc.querySelectorAll('video').forEach(function (v) {
+        const r = v.getBoundingClientRect();
+        if (r.width < 120 || r.height < 90) return;
+        const vh = (win && win.innerHeight) || 0;
+        if (vh > 0 && (r.bottom <= 0 || r.top >= vh)) return;
+        let hidden = false;
+        try { hidden = win.getComputedStyle(v).display === 'none' || win.getComputedStyle(v).visibility === 'hidden'; } catch (e) {}
+        if (hidden) return;
+        const area = r.width * r.height;
+        if (area > bestArea) { best = v; bestArea = area; }
+      });
+    } catch (e) {}
+    return best;
+  }
+  function positionOverlay(doc, win) {
+    const btn = doc.getElementById(BTN_ID);
+    if (!btn) return;
+    const v = pickVideo(doc, win);
+    const src = v ? (v.currentSrc || v.src || '') : '';
+    if (!v || !/^https?:/i.test(src)) {
+      btn.style.display = 'none';
+      btn.__vgUrl = '';
+      return;
+    }
+    const r = v.getBoundingClientRect();
+    const vw = (win && win.innerWidth) || 0;
+    btn.__vgUrl = src;
+    btn.style.left = Math.max(8, Math.min(vw - 150, r.left + 8)) + 'px';
+    // 52px clears the injected toolbar (44px) when the player sits at the top
+    btn.style.top = Math.max(52, r.top + 8) + 'px';
+    btn.style.display = 'flex';
+  }
+  // one bridge call for every frame; the top page owns the pywebview api
+  window.__vgOverlayTap = function (u, page, title) {
+    if (!u) return;
+    window.__vgOverlayClick = u;
+    const api = window.pywebview && window.pywebview.api;
+    if (!api || !api.download_start) return;
+    try {
+      api.download_start({ url: u, kind: ovKind(u), page_url: page || location.href,
+        referrer: '', title: title || document.title, page_title: document.title });
+    } catch (e) {}
+  };
+  function ovInstall(doc, win) {
+    if (!doc || !doc.body) return;
+    let btn = doc.getElementById(BTN_ID);
+    if (!btn) {
+      btn = doc.createElement('div');
+      btn.id = BTN_ID;
+      btn.textContent = '⬇ ดาวน์โหลด';
+      btn.setAttribute('role', 'button');
+      btn.style.cssText = 'position:fixed;z-index:2147483647;display:none;' +
+        'align-items:center;padding:8px 14px;border-radius:20px;' +
+        'background:rgba(17,22,41,.88);color:#fff;font:bold 13px/1.2 sans-serif;' +
+        'box-shadow:0 2px 8px rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.25);' +
+        'cursor:pointer;user-select:none;';
+      btn.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        const u = btn.__vgUrl || '';
+        if (!u) return;
+        try { window.top.__vgOverlayTap(u, window.top.location.href, window.top.document.title); }
+        catch (err) { window.__vgOverlayTap(u, location.href, document.title); }
+      }, true);
+      try { doc.body.appendChild(btn); } catch (e) { return; }
+    }
+    positionOverlay(doc, win);
+  }
+  function installOverlay() {
+    ovInstall(document, window);
+    try {
+      document.querySelectorAll('iframe').forEach(function (f) {
+        let doc = null, win = null;
+        try { win = f.contentWindow; doc = f.contentDocument || (win && win.document); } catch (e) { doc = null; }
+        if (doc && win) ovInstall(doc, win);
+      });
+    } catch (e) {}
+  }
+
   // ---- orchestrator -----------------------------------------------------
   let scanCount = 0;
   window.__vgDetect = {
     scan: function (reason) {
       scanCount++;
-      installHooks(); scanDom(); scanResources(); scanIframes(); flush();
+      installHooks(); scanDom(); scanResources(); scanIframes(); installOverlay(); flush();
       // deep scan can be requested from the toolbar button
       return scanCount;
     }
@@ -579,7 +672,9 @@ def check_pair_sync() -> dict:
     ok_android, err_android = _js_is_valid(ANDROID_INJECT_JS)
     checks["android_js_valid"] = ok_android
 
-    markers = ["scanIframes", "EMBED_RE", "MEDIA_RE", "contentDocument"]
+    # v1.9.31: the floating download button must exist on both sides too
+    markers = ["scanIframes", "EMBED_RE", "MEDIA_RE", "contentDocument",
+               "__vg_dl_btn", "ovInstall", "__vgOverlayTap"]
     dm = {m: (m in DETECT_JS) for m in markers}
     am = {m: (m in ANDROID_INJECT_JS) for m in markers}
     checks["marker_parity"] = dm == am

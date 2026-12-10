@@ -10,10 +10,9 @@ import org.json.JSONObject
  * 4) iframe scan - same-origin/srcdoc frames are scanned deep; cross-origin
  *    embed players are reported as kind "embed" so the UI can offer "open
  *    embed page" (navigating there surfaces the real video URLs).
- * Keep this in sync with DETECT_JS whenever either side changes. The one
- * deliberate difference is the floating download button over the playing
- * <video> (v1.9.31): the desktop build already draws its toolbar UI into the
- * page (TOOLBAR_JS), so only the Android side needs it here.
+ * Keep this in sync with DETECT_JS whenever either side changes - including
+ * the floating download button over the playing <video> (v1.9.31), which the
+ * desktop twin also draws and which reaches videos inside same-origin frames.
  * Results go to the AndroidBridge.reportMedia JSON interface.
  */
 object Detector {
@@ -188,18 +187,20 @@ object Detector {
       // action right on the video the user is watching. It only appears for a
       // real http(s) source: a blob:/MSE player has no URL the engine can
       // reach, and a button that always fails is worse than no button.
+      // The same button is drawn inside same-origin iframes (embed players),
+      // where position:fixed is relative to that frame's own viewport.
       const BTN_ID = '__vg_dl_btn';
-      function pickVideo() {
+      function pickVideo(doc, win) {
         let best = null, bestArea = 0;
         try {
-          document.querySelectorAll('video').forEach(function (v) {
+          doc.querySelectorAll('video').forEach(function (v) {
             const r = v.getBoundingClientRect();
             if (r.width < 120 || r.height < 90) return;
             // off screen? (a zero-height viewport cannot answer that question)
-            const vh = window.innerHeight || 0;
+            const vh = (win && win.innerHeight) || 0;
             if (vh > 0 && (r.bottom <= 0 || r.top >= vh)) return;
             let hidden = false;
-            try { hidden = getComputedStyle(v).display === 'none' || getComputedStyle(v).visibility === 'hidden'; } catch (e) {}
+            try { hidden = win.getComputedStyle(v).display === 'none' || win.getComputedStyle(v).visibility === 'hidden'; } catch (e) {}
             if (hidden) return;
             const area = r.width * r.height;
             if (area > bestArea) { best = v; bestArea = area; }
@@ -207,10 +208,10 @@ object Detector {
         } catch (e) {}
         return best;
       }
-      function positionOverlay() {
-        const btn = document.getElementById(BTN_ID);
+      function positionOverlay(doc, win) {
+        const btn = doc.getElementById(BTN_ID);
         if (!btn) return;
-        const v = pickVideo();
+        const v = pickVideo(doc, win);
         const src = v ? (v.currentSrc || v.src || '') : '';
         if (!v || !/^https?:/i.test(src)) {
           btn.style.display = 'none';
@@ -218,37 +219,59 @@ object Detector {
           return;
         }
         const r = v.getBoundingClientRect();
+        const vw = (win && win.innerWidth) || 0;
         btn.__vgUrl = src;
-        btn.style.left = Math.max(8, Math.min(window.innerWidth - 150, r.left + 8)) + 'px';
+        btn.style.left = Math.max(8, Math.min(vw - 150, r.left + 8)) + 'px';
         btn.style.top = Math.max(8, r.top + 8) + 'px';
         btn.style.display = 'flex';
       }
+      // One bridge call for every frame: the top page owns the interface, so
+      // an iframe button reports the iframe video but the top page's URL.
+      window.__vgOverlayTap = function (u, page, title) {
+        if (!u) return;
+        window.__vgOverlayClick = u;
+        try {
+          AndroidBridge.downloadOverlay(JSON.stringify({
+            url: u, page: page || location.href, title: title || document.title
+          }));
+        } catch (err) {}
+      };
+      function ovInstall(doc, win) {
+        if (!doc || !doc.body) return;
+        let btn = doc.getElementById(BTN_ID);
+        if (!btn) {
+          btn = doc.createElement('div');
+          btn.id = BTN_ID;
+          btn.textContent = '⬇ ดาวน์โหลด';
+          btn.setAttribute('role', 'button');
+          btn.style.cssText = 'position:fixed;z-index:2147483647;display:none;' +
+            'align-items:center;padding:8px 14px;border-radius:20px;' +
+            'background:rgba(17,22,41,.88);color:#fff;font:bold 13px/1.2 sans-serif;' +
+            'box-shadow:0 2px 8px rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.25);' +
+            'cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent;';
+          btn.addEventListener('click', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            const u = btn.__vgUrl || '';
+            if (!u) return;
+            // same-origin frames may reach the top page; a cross-origin frame
+            // never gets here (no contentDocument), so the catch is a guard.
+            try { window.top.__vgOverlayTap(u, window.top.location.href, window.top.document.title); }
+            catch (err) { window.__vgOverlayTap(u, location.href, document.title); }
+          }, true);
+          try { doc.body.appendChild(btn); } catch (e) { return; }
+        }
+        positionOverlay(doc, win);
+      }
       function installOverlay() {
-        if (!document.body) return;
-        if (document.getElementById(BTN_ID)) { positionOverlay(); return; }
-        const btn = document.createElement('div');
-        btn.id = BTN_ID;
-        btn.textContent = '⬇ ดาวน์โหลด';
-        btn.setAttribute('role', 'button');
-        btn.style.cssText = 'position:fixed;z-index:2147483647;display:none;' +
-          'align-items:center;padding:8px 14px;border-radius:20px;' +
-          'background:rgba(17,22,41,.88);color:#fff;font:bold 13px/1.2 sans-serif;' +
-          'box-shadow:0 2px 8px rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.25);' +
-          'cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent;';
-        btn.addEventListener('click', function (e) {
-          e.preventDefault();
-          e.stopPropagation();
-          const u = btn.__vgUrl || '';
-          if (!u) return;
-          window.__vgOverlayClick = u;
-          try {
-            AndroidBridge.downloadOverlay(JSON.stringify({
-              url: u, page: location.href, title: document.title
-            }));
-          } catch (err) {}
-        }, true);
-        try { document.body.appendChild(btn); } catch (e) {}
-        positionOverlay();
+        ovInstall(document, window);
+        try {
+          document.querySelectorAll('iframe').forEach(function (f) {
+            let doc = null, win = null;
+            try { win = f.contentWindow; doc = f.contentDocument || (win && win.document); } catch (e) { doc = null; }
+            if (doc && win) ovInstall(doc, win);
+          });
+        } catch (e) {}
       }
 
       window.__vgDetect = { scan: function () { installHooks(); scanDom(); scanResources(); scanIframes(); installOverlay(); } };

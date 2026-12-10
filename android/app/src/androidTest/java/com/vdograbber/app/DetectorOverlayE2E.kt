@@ -146,6 +146,42 @@ class DetectorOverlayE2E {
     }
 
     @Test
+    fun sameOriginIframeVideoGetsItsOwnButton() {
+        tapped = null
+        val web = newWeb()
+        try {
+            load(
+                web,
+                "<!doctype html><html><body style='margin:0'>" +
+                    "<iframe id='f' style='width:400px;height:300px;border:0' srcdoc=\"" +
+                    "<body style='margin:0'><video id='v' src='http://127.0.0.1:9/frame.mp4' " +
+                    "style='width:320px;height:240px'></video></body>\">" +
+                    "</iframe></body></html>",
+            )
+            val sel = "document.getElementById('f').contentDocument.getElementById('__vg_dl_btn')"
+            waitJs(web, "!!$sel", "the overlay button inside the iframe")
+            waitJs(web, "(function(){var b=$sel;return !!b && getComputedStyle(b).display !== 'none';})()",
+                "a visible iframe overlay button")
+
+            val url = js(web, "$sel.__vgUrl")
+            assertEquals("\"http://127.0.0.1:9/frame.mp4\"", url)
+
+            // the frame's button must report the frame video and the top page
+            js(web, "$sel.click()")
+            val end = System.currentTimeMillis() + 5000
+            while (tapped == null && System.currentTimeMillis() < end) Thread.sleep(100)
+            val payload = tapped
+            assertTrue("the iframe click must reach AndroidBridge ($payload)", payload != null)
+            assertTrue("the bridge must get the frame video URL (got $payload)",
+                payload!!.contains("http://127.0.0.1:9/frame.mp4"))
+            assertTrue("the bridge must get the top page URL (got $payload)",
+                payload.contains("http://127.0.0.1:9/page.html"))
+        } finally {
+            instr.runOnMainSync { web.destroy() }
+        }
+    }
+
+    @Test
     fun blobSourceGetsNoButton() {
         val web = newWeb()
         try {
