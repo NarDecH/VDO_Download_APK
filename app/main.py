@@ -825,6 +825,30 @@ class App:
             self.logm.log("push_browser failed: %r" % e, level="debug")
 
     # ------------------------------------------------------------- lifecycle
+    def _browser_profile_args(self) -> dict:
+        """v1.9.32: keep the browser profile on disk so a site that was logged
+        in stays logged in after the app restarts.
+
+        pywebview defaults to private_mode=True: the Edge profile sits in a
+        temp folder, every cookie is deleted on start-up and the folder is
+        removed on exit, so X, Instagram and other social sites asked for the
+        login again on every run. A fixed storage_path under
+        %APPDATA%\\VDOGrabber\\webview keeps cookies and localStorage there.
+
+        The selftest is not affected - it calls webview.start() itself and
+        stays private, so a smoke test never reads or writes real logins.
+        """
+        path = os.path.join(default_data_dir(), "webview")
+        try:
+            os.makedirs(path, exist_ok=True)
+        except OSError as e:
+            self.logm.log("browser profile unusable (%r) - private window" % e,
+                          level="warning", event="browser_profile_error", error=repr(e))
+            return {}
+        self.logm.log("browser profile: %s (private=False)" % path,
+                     event="browser_profile", path=path, private=False)
+        return {"private_mode": False, "storage_path": path}
+
     def start(self):
         self.browser = webview.create_window(
             "%s — เปิดเว็บ แล้วกดดาวน์โหลดวิดีโอ" % APP_NAME,
@@ -842,7 +866,8 @@ class App:
             width=980, height=720, min_size=(760, 560),
             hidden=True, background_color="#0b1020",
         )
-        webview.start(func=self._post_start, gui="edgechromium", debug="--debug" in sys.argv)
+        webview.start(func=self._post_start, gui="edgechromium",
+                      debug="--debug" in sys.argv, **self._browser_profile_args())
 
     def _post_start(self):
         """Runs once the GUI loop is alive: engine warm-up + watchdog."""

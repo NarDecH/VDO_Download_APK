@@ -648,6 +648,31 @@ def test_detector_overlay_button() -> bool:
     return True
 
 
+# ------------------------------ login persistence (v1.9.32)
+def test_browser_profile_persists() -> bool:
+    """A logged-in site must survive an app restart: the desktop window has to
+    run with a profile folder on disk, and Android must flush its cookie jar."""
+    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    src = open(os.path.join(here, "app", "main.py"), encoding="utf-8").read()
+    assert '"private_mode": False' in src, "desktop window must not be private"
+    assert '"storage_path": path' in src, "profile folder must live on disk"
+    assert "_browser_profile_args()" in src, "start() must use the profile args"
+    # every other webview.start() is a selftest run and must stay private
+    assert src.count("webview.start(") >= 3, "selftest starts kept"
+    assert src.count("**self._browser_profile_args()") == 1, \
+        "only the real app window gets the persistent profile"
+
+    activity = open(os.path.join(
+        here, "android", "app", "src", "main", "java", "com", "vdograbber", "app",
+        "MainActivity.kt"), encoding="utf-8").read()
+    assert "CookieManager.getInstance().flush()" in activity, \
+        "Android must flush the cookie jar"
+    assert "override fun onPause()" in activity, "flush before Android kills the process"
+    for clear in ("removeAllCookies", "deleteAllCookies"):
+        assert clear not in activity, "nothing may wipe the saved login"
+    return True
+
+
 # ---------------------------------- audio-only filter (v1.9.31)
 def test_detector_skips_audio_only() -> bool:
     """Audio-only renditions must never reach the media list on either
@@ -1624,6 +1649,7 @@ def main() -> int:
         "pair_sync_guard": test_pair_sync_guard,
         "detector_overlay_button": test_detector_overlay_button,
         "detector_skips_audio_only": test_detector_skips_audio_only,
+        "browser_profile_persists": test_browser_profile_persists,
         "analyze_events_parse_and_diagnose": test_analyze_events_parsing_and_diagnosis,
         "analyze_events_clean_log": test_analyze_events_clean_log_has_no_known_problem,
         "analyze_events_cli": test_analyze_events_cli_missing_file_and_filter,

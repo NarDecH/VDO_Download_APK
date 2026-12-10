@@ -1153,9 +1153,28 @@ class MainActivity : AppCompatActivity() {
         ViewCompat.requestApplyInsets(root)
     }
 
+    override fun onPause() {
+        super.onPause()
+        // v1.9.32: the WebView cookie store is written to disk by flush() -
+        // call it before Android may kill the process so a site that was
+        // logged in stays logged in on the next launch
+        flushCookies("onPause")
+    }
+
+    /** Persist the WebView cookie jar; never let a flush failure crash the app. */
+    private fun flushCookies(where: String) {
+        try {
+            CookieManager.getInstance().flush()
+        } catch (t: Throwable) {
+            FileLog.event("cookie_flush_error", mapOf(
+                "where" to where, "error" to t.toString().take(200)))
+        }
+    }
+
     override fun onDestroy() {
         progressTicker?.cancel()
         FileLog.event("app_exit")
+        flushCookies("onDestroy")
         web.destroy()
         super.onDestroy()
     }
