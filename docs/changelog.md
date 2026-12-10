@@ -2,6 +2,14 @@
 
 รูปแบบอ้างอิง [Keep a Changelog](https://keepachangelog.com/th/1.1.0/) และใช้ [Semantic Versioning](https://semver.org/th/)
 
+## [1.9.31] — 2026-12-10
+
+### การเปลี่ยนแปลง
+- ตรวจความสมบูรณ์ของไฟล์เข้มขึ้น: ไฟล์เล็กกว่า 4 KB หรือไฟล์ที่ ffprobe อ่านได้ความยาว 0 วินาที ถือว่าล้มเหลวและจะพยายามซ่อมก่อนรายงานผล (เคส log 10 ธ.ค.: ลิงก์เสียง X ได้ 781 ไบต์แต่ถูกนับว่า done)
+- ไม่แสดงลิงก์เสียงอย่างเดียวในรายการแล้วทั้ง desktop และ Android โดยตัด /aud/ /mp4a/ /audio/ และไฟล์ .m4a .mp3 .aac .ogg .opus .wav พร้อมกรอง request ขาเข้าใน shouldInterceptRequest
+- เพิ่มเทสต์ detector_skips_audio_only, MediaCheckTest (TOO_SMALL / NO_DURATION) และ Downloader.isAudioOnly
+
+
 ## [1.9.30] — 2026-12-10
 
 ### การเปลี่ยนแปลง
