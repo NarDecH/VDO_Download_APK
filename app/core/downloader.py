@@ -40,6 +40,13 @@ def is_usable_download_url(url: str) -> bool:
     return not str(url or "").lower().startswith("blob:")
 
 
+# v1.9.31 (field log 2026-12-10): X's audio-only rendition
+# (`.../aud/mp4a/0/0/32000/xxx.mp4`) produced 781 bytes with duration 0.0 and
+# was still reported as done. A playable clip is never a few hundred bytes,
+# so anything under this floor is treated as a stub, not a video.
+MIN_MEDIA_BYTES = 4096
+
+
 # v1.9.26: login-gated sites (X/Twitter, Instagram, members-only pages) only
 # download when yt-dlp gets a cookie source. Two modes: an explicit Netscape
 # cookies.txt, or "read the installed browser profile" handled by yt-dlp.
@@ -157,12 +164,15 @@ def unique_download_stem(directory: str, stem: str, reserved: set[str] | None = 
 def verify_download(path: str, ffprobe: str = "", runner=None) -> dict:
     """Post-download integrity verdict for a finished media file.
 
-    Level 1 (always): the file exists and is not empty. Level 2 (when
-    ffprobe is available): the probe must exit 0 and the container must hold
-    at least one audio/video stream. Everything else is informational only -
-    stderr chatter, a zero duration or a probe that cannot even start never
-    turns a finished download into an error. Without ffprobe only level 1
-    runs and the result says so (`checked="size"`).
+    Level 1 (always): the file exists, is not empty and is at least
+    MIN_MEDIA_BYTES large. Level 2 (when ffprobe is available): the probe must
+    exit 0, the container must hold at least one audio/video stream and the
+    stream must have a length - v1.9.31 fails a zero duration because a probe
+    that reports 0.0 s means only a header arrived, not a playable file.
+    Everything else is informational only: stderr chatter, unreadable probe
+    JSON or a probe that cannot even start never turns a finished download
+    into an error. Without ffprobe only level 1 runs and the result says so
+    (`checked="size"`).
     """
     p = str(path or "")
     try:
@@ -174,6 +184,10 @@ def verify_download(path: str, ffprobe: str = "", runner=None) -> dict:
               "duration": 0.0, "streams": 0, "note": "", "error": ""}
     if size <= 0:
         result.update(ok=False, error="ไฟล์ว่าง (0 ไบต์)")
+        return result
+    if size < MIN_MEDIA_BYTES:
+        result.update(ok=False,
+                      error="ไฟล์เล็กผิดปกติ (%d ไบต์) - ข้อมูลวิดีโอไม่ครบ" % size)
         return result
     probe = str(ffprobe or "")
     if not probe or not os.path.isfile(probe):
@@ -210,6 +224,9 @@ def verify_download(path: str, ffprobe: str = "", runner=None) -> dict:
                   duration=duration, streams=len(media))
     if not media:
         result.update(ok=False, error="ไม่พบสตรีมวิดีโอ/เสียงในไฟล์")
+    elif duration <= 0:
+        result.update(ok=False,
+                      error="ไฟล์ไม่มีความยาว (duration 0) - ข้อมูลวิดีโอไม่ครบ")
     return result
 
 

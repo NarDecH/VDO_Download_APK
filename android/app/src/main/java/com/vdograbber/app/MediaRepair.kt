@@ -52,7 +52,11 @@ object MediaRepair {
                 MediaMetadataRetriever.METADATA_KEY_HAS_VIDEO) == "yes"
             val hasAudio = mmr.extractMetadata(
                 MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) == "yes"
-            MediaCheck.verdictOf(hasVideo, hasAudio, null)
+            // v1.9.31: size and length are part of the verdict - a 781-byte
+            // 0.0 s stub opened fine but was not playable
+            val durationMs = mmr.extractMetadata(
+                MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: -1L
+            MediaCheck.verdictOf(hasVideo, hasAudio, null, file.length(), durationMs)
         } catch (e: Exception) {
             MediaCheck.Verdict(MediaCheck.Issue.UNREADABLE, e.javaClass.simpleName)
         } finally {

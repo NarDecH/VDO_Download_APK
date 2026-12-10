@@ -54,6 +54,21 @@ class DownloaderTest {
     }
 
     @Test
+    fun `isAudioOnly catches audio renditions and audio files`() {
+        // v1.9.31 (field log 2026-12-10): X audio renditions are 781-byte stubs
+        assertTrue(Downloader.isAudioOnly(
+            "https://video.twimg.com/ext_tw_video/1/pu/aud/mp4a/0/0/32000/x.mp4"))
+        assertTrue(Downloader.isAudioOnly(
+            "https://video.twimg.com/ext_tw_video/1/pu/pl/mp4a/64000/a.m3u8"))
+        assertTrue(Downloader.isAudioOnly("https://c/v/song.m4a?tok=1"))
+        assertTrue(Downloader.isAudioOnly("https://c/v/track.MP3"))
+        // a normal video must stay listed
+        assertFalse(Downloader.isAudioOnly("https://c/v/clip.mp4"))
+        assertFalse(Downloader.isAudioOnly("https://c/v/index.m3u8?tok=1"))
+        assertFalse(Downloader.isAudioOnly("https://site.com/watch/123"))
+    }
+
+    @Test
     fun `humanSize formats bytes readably`() {
         assertEquals("0 B", Downloader.humanSize(0))
         assertEquals("512 B", Downloader.humanSize(512))

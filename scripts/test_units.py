@@ -312,10 +312,21 @@ def test_verify_download() -> bool:
 
     good = os.path.join(d, "good.mp4")
     with open(good, "wb") as fh:
-        fh.write(b"\x00\x00\x00\x18ftypisom" + b"\x00" * 64)
+        fh.write(b"\x00\x00\x00\x18ftypisom" + b"\x00" * 8192)
     # without ffprobe only the size level runs, and the result says so
     v = verify_download(good, "")
     assert v["ok"] and v["checked"] == "size" and v["size"] > 0
+
+    # v1.9.31 (field log 2026-12-10): X's audio-only rendition gave 781 bytes
+    # and was reported as done - a stub under the floor must fail
+    stub = os.path.join(d, "stub.mp4")
+    with open(stub, "wb") as fh:
+        fh.write(b"\x00\x00\x00\x18ftypisom" + b"\x00" * 769)
+    v = verify_download(stub, "")
+    assert not v["ok"] and "เล็ก" in v["error"], v
+    assert v["size"] == 781, v
+    v = verify_download(stub, os.path.join(d, "ffprobe-stub.exe"))
+    assert not v["ok"], v
 
     probe = os.path.join(d, "ffprobe.exe")
     open(probe, "wb").close()
@@ -337,10 +348,16 @@ def test_verify_download() -> bool:
                         runner=lambda *a, **k: _FakeProbe(returncode=1, stderr="moov atom not found"))
     assert not v["ok"] and "moov" in v["error"], v
 
-    # zero duration is informational only
+    # v1.9.31: zero duration means only a header arrived - that is a failure
+    # (the 781-byte X rendition probed as 1 stream, 0.0 s)
     v = verify_download(good, probe, runner=lambda *a, **k: _FakeProbe(
         stdout='{"format":{"format_name":"mp4","duration":"0"},"streams":[{"codec_type":"video"}]}'))
-    assert v["ok"] and v["duration"] == 0.0, v
+    assert not v["ok"] and v["duration"] == 0.0, v
+    assert "duration" in v["error"], v
+    # a missing duration field counts as zero too
+    v = verify_download(good, probe, runner=lambda *a, **k: _FakeProbe(
+        stdout='{"format":{"format_name":"mp4"},"streams":[{"codec_type":"audio"}]}'))
+    assert not v["ok"], v
 
     # parses but holds no audio/video stream
     v = verify_download(good, probe,
@@ -378,7 +395,7 @@ def test_repair_download() -> bool:
     def good(cmd, **kw):
         seen["cmd"] = cmd
         with open(cmd[-1], "wb") as fh:
-            fh.write(b"\x00\x00\x00\x18ftypmp42" + b"\x00" * 64)
+            fh.write(b"\x00\x00\x00\x18ftypmp42" + b"\x00" * 8192)
         return _FakeProbe()
 
     r = repair_download(src, d, runner=good)
@@ -628,6 +645,25 @@ def test_detector_overlay_button() -> bool:
         "Android detector draws the overlay button"
     assert "AndroidBridge.downloadOverlay" in android, "Android button hits the bridge"
     assert "pywebview" not in android, "Android must not call the desktop api"
+    return True
+
+
+# ---------------------------------- audio-only filter (v1.9.31)
+def test_detector_skips_audio_only() -> bool:
+    """Audio-only renditions must never reach the media list on either
+    platform (field log 2026-12-10: X /aud/mp4a/... gave a 781-byte stub)."""
+    import core.detector as detector
+
+    for name, js in (("desktop", detector.DETECT_JS),
+                     ("android", detector._android_inject_js())):
+        assert "AUDIO_ONLY_RE" in js, name + " declares the audio-only rule"
+        assert "AUDIO_ONLY_RE.test(" in js, name + " applies the rule in report()"
+        assert "/mp4a/" in js, name + " catches X's audio rendition path"
+        for ext in ("m4a", "mp3", "aac", "ogg", "opus", "wav"):
+            assert ext in js, name + " catches ." + ext
+    # the download guard uses the same floor as the verifier
+    from core.downloader import MIN_MEDIA_BYTES
+    assert MIN_MEDIA_BYTES >= 1024, "a stub floor must be well above a header"
     return True
 
 
@@ -1587,6 +1623,7 @@ def main() -> int:
         "exclusion_transfer": test_exclusion_transfer,
         "pair_sync_guard": test_pair_sync_guard,
         "detector_overlay_button": test_detector_overlay_button,
+        "detector_skips_audio_only": test_detector_skips_audio_only,
         "analyze_events_parse_and_diagnose": test_analyze_events_parsing_and_diagnosis,
         "analyze_events_clean_log": test_analyze_events_clean_log_has_no_known_problem,
         "analyze_events_cli": test_analyze_events_cli_missing_file_and_filter,

@@ -344,6 +344,9 @@ class MainActivity : AppCompatActivity() {
                 val url = request.url.toString()
                 val ext = try { Downloader.extOf(url) } catch (_: Throwable) { "" }
                 if (ext.isEmpty()) return null
+                // v1.9.31: audio-only renditions are not videos - never list
+                // them (the JS detector applies the same rule)
+                if (Downloader.isAudioOnly(url)) return null
                 // v1.9.19: the exact Content-Length of the RESPONSE is not
                 // visible in shouldInterceptRequest (we only see the request
                 // and must return null to let the response stream through),

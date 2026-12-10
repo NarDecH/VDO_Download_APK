@@ -28,6 +28,10 @@ DETECT_JS = r"""
   if (window.__vgDetect) { window.__vgDetect.scan(); return; }
 
   const MEDIA_RE = /\.(mp4|m3u8|mpd|webm|mkv|flv|mov|avi|mp3|m4a|aac|ts|3gp)(\?|#|$)/i;
+  // v1.9.31 (field log 2026-12-10): an audio-only rendition is not a video -
+  // X serves them as /aud/mp4a/0/0/<bitrate>/x.mp4 and /pl/mp4a/...m3u8, and
+  // downloading one gave a 781-byte stub. Never list them.
+  const AUDIO_ONLY_RE = /\/aud\/|\/mp4a\/|\/audio\/|\.(m4a|mp3|aac|ogg|opus|wav)(\?|#|$)/i;
   const found = new Map();          // url -> report object
   let apiReady = false, pending = [];
 
@@ -62,6 +66,7 @@ DETECT_JS = r"""
 
   function report(url, kind, extra) {
     if (!url || url.startsWith('javascript:') || url.startsWith('about:')) return;
+    if (AUDIO_ONLY_RE.test(url)) return;
     if (url.startsWith('blob:')) { send(Object.assign({ url: url, kind: 'blob', label: 'MSE stream (in-memory)' }, extra)); return; }
     send(Object.assign({ url: url, kind: classify(url, kind) }, extra || {}));
   }
@@ -674,7 +679,7 @@ def check_pair_sync() -> dict:
 
     # v1.9.31: the floating download button must exist on both sides too
     markers = ["scanIframes", "EMBED_RE", "MEDIA_RE", "contentDocument",
-               "__vg_dl_btn", "ovInstall", "__vgOverlayTap"]
+               "__vg_dl_btn", "ovInstall", "__vgOverlayTap", "AUDIO_ONLY_RE"]
     dm = {m: (m in DETECT_JS) for m in markers}
     am = {m: (m in ANDROID_INJECT_JS) for m in markers}
     checks["marker_parity"] = dm == am

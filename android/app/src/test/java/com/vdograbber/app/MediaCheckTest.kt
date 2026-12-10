@@ -36,6 +36,33 @@ class MediaCheckTest {
     }
 
     @Test
+    fun tinyFileIsTooSmall() {
+        // v1.9.31: X's audio-only rendition = 781 bytes, 0.0 s, reported done
+        val v = MediaCheck.verdictOf(true, true, null, sizeBytes = 781L, durationMs = 0L)
+        assertFalse(v.ok)
+        assertEquals(MediaCheck.Issue.TOO_SMALL, v.issue)
+        assertTrue(v.detail.isNotEmpty())
+    }
+
+    @Test
+    fun zeroDurationIsNoDuration() {
+        val v = MediaCheck.verdictOf(
+            hasVideo = true, hasAudio = false, retrieverError = null,
+            sizeBytes = 19_022_771L, durationMs = 0L,
+        )
+        assertFalse(v.ok)
+        assertEquals(MediaCheck.Issue.NO_DURATION, v.issue)
+    }
+
+    @Test
+    fun unknownSizeAndDurationKeepTheOldVerdict() {
+        // -1 means "not measured": never fails a file on a missing fact
+        assertTrue(MediaCheck.verdictOf(true, false, null, -1L, -1L).ok)
+        assertTrue(MediaCheck.verdictOf(
+            true, true, null, MediaCheck.MIN_MEDIA_BYTES, 140_010L).ok)
+    }
+
+    @Test
     fun remuxArgsStreamCopyIntoFaststartMp4() {
         val args = MediaCheck.remuxArgs("/tmp/in.ts", "/tmp/out.mp4")
         assertTrue(args.containsAll(listOf("-c", "copy")))

@@ -21,6 +21,10 @@ object Detector {
     (function () {
       if (window.__vgDetect) { window.__vgDetect.scan(); return; }
       const MEDIA_RE = /\.(mp4|m3u8|mpd|webm|mkv|flv|mov|avi|mp3|m4a|aac|ts|3gp)(\?|#|${'$'})/i;
+      // v1.9.31 (field log 2026-12-10): an audio-only rendition is not a video -
+      // X serves them as /aud/mp4a/0/0/<bitrate>/x.mp4 and /pl/mp4a/...m3u8, and
+      // downloading one gave a 781-byte stub. Never list them.
+      const AUDIO_ONLY_RE = /\/aud\/|\/mp4a\/|\/audio\/|\.(m4a|mp3|aac|ogg|opus|wav)(\?|#|${'$'})/i;
       const EMBED_RE = /embed|player|video|watch|stream|play|media|vod|\/v\/|\/e\//i;
       const seen = new Set();
 
@@ -29,6 +33,7 @@ object Detector {
           if (!url || url.startsWith('javascript:') || url.startsWith('about:')) return;
           const abs = new URL(url, location.href).href;
           if (seen.has(abs)) return;
+          if (AUDIO_ONLY_RE.test(abs)) return;
           if (!MEDIA_RE.test(abs) && !abs.startsWith('blob:') && kind !== 'embed') return;
           seen.add(abs);
           const ext = kind || (abs.match(MEDIA_RE) || [])[1] || (abs.startsWith('blob:') ? 'blob' : 'media');

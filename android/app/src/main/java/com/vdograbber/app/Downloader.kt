@@ -39,6 +39,18 @@ object Downloader {
     fun extOf(url: String): String =
         EXT_RE.find(url)?.groupValues?.get(1)?.lowercase() ?: ""
 
+    /** v1.9.31 (field log 2026-12-10): an audio-only rendition is not a video
+     *  - X serves them as `/aud/mp4a/0/0/<bitrate>/x.mp4` and
+     *  `/pl/mp4a/...m3u8`, and downloading one gave a 781-byte stub. Never
+     *  list them. Twin of AUDIO_ONLY_RE in Detector.INJECT_JS and in the
+     *  desktop DETECT_JS. */
+    private val AUDIO_ONLY_RE = Regex(
+        """/aud/|/mp4a/|/audio/|\.(m4a|mp3|aac|ogg|opus|wav)([?#].*)?${'$'}""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    fun isAudioOnly(url: String): Boolean = AUDIO_ONLY_RE.containsMatchIn(url)
+
     fun isStream(url: String): Boolean = extOf(url) in STREAM_EXT
 
     /** v1.3.5: blob: URLs exist only inside the browser page - neither
