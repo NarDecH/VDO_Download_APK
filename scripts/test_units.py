@@ -668,8 +668,51 @@ def test_browser_profile_persists() -> bool:
     assert "CookieManager.getInstance().flush()" in activity, \
         "Android must flush the cookie jar"
     assert "override fun onPause()" in activity, "flush before Android kills the process"
-    for clear in ("removeAllCookies", "deleteAllCookies"):
-        assert clear not in activity, "nothing may wipe the saved login"
+    assert "deleteAllCookies" not in activity, "the profile may never be wiped on start"
+    assert activity.count("CookieManager.getInstance().removeAllCookies") == 1, \
+        "cookies may only be wiped by the Settings button"
+    assert "WebStorage.getInstance().deleteAllData()" in activity, \
+        "the wipe must also clear localStorage"
+    assert "fun showSettingsDialog()" in activity, "settings must be reachable"
+    return True
+
+
+def test_browser_profile_clear() -> bool:
+    """v1.9.33: a wipe asked for in Settings must really delete the profile
+    folder before the next window opens, and stop asking when it is done."""
+    from core import browser_profile
+
+    with tempfile.TemporaryDirectory() as tmp:
+        prof = browser_profile.profile_dir(tmp)
+        os.makedirs(os.path.join(prof, "Default", "Local Storage"))
+        for name in ("Cookies", "Login Data", "Local Storage/leveldb/000001.log"):
+            full = os.path.join(prof, "Default", name)
+            os.makedirs(os.path.dirname(full), exist_ok=True)
+            open(full, "w", encoding="utf-8").write("x")
+        assert not browser_profile.pending(tmp), "no wipe is queued by default"
+        assert browser_profile.apply_pending(tmp)["cleared"] is False
+        assert os.path.exists(os.path.join(prof, "Default", "Cookies")), \
+            "an unasked start must keep the saved logins"
+
+        assert browser_profile.request_clear(tmp)["ok"] is True
+        assert browser_profile.pending(tmp) is True
+        out = browser_profile.apply_pending(tmp)
+        assert out["cleared"] is True, "the wipe must finish"
+        assert out["removed"] == 3, "every profile file must be counted"
+        assert out["failed"] == 0
+        assert os.path.isdir(prof) and os.listdir(prof) == [], \
+            "the profile folder must be empty after the wipe"
+        assert not browser_profile.pending(tmp), "the flag must be gone"
+        assert browser_profile.apply_pending(tmp)["cleared"] is False, \
+            "a finished wipe must not run twice"
+
+    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    src = open(os.path.join(here, "app", "main.py"), encoding="utf-8").read()
+    assert "def clear_saved_logins(self)" in src, "the desktop needs the API call"
+    assert "browser_profile.apply_pending(" in src, "the wipe must run at start"
+    assert "browser_data_clear" in src, "the wipe must be logged"
+    ui = open(os.path.join(here, "app", "ui", "index.html"), encoding="utf-8").read()
+    assert "clear_saved_logins()" in ui, "the settings page needs the button"
     return True
 
 
@@ -1650,6 +1693,7 @@ def main() -> int:
         "detector_overlay_button": test_detector_overlay_button,
         "detector_skips_audio_only": test_detector_skips_audio_only,
         "browser_profile_persists": test_browser_profile_persists,
+        "browser_profile_clear": test_browser_profile_clear,
         "analyze_events_parse_and_diagnose": test_analyze_events_parsing_and_diagnosis,
         "analyze_events_clean_log": test_analyze_events_clean_log_has_no_known_problem,
         "analyze_events_cli": test_analyze_events_cli_missing_file_and_filter,

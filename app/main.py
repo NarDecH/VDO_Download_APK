@@ -32,7 +32,7 @@ from core.detector import DETECT_JS, TOOLBAR_JS, build_report, check_pair_sync  
 from core.downloader import DownloadManager, is_usable_download_url  # noqa: E402
 from core.favorites import FavoritesStore  # noqa: E402
 from core.logger import APP_NAME, APP_VERSION, LogManager, default_data_dir, set_event_origin  # noqa: E402
-from core import media_size  # noqa: E402
+from core import browser_profile, media_size  # noqa: E402
 from core.settings import SECRET_KEYS, Settings, merge_exclusion_patterns, norm_exclusion, url_excluded  # noqa: E402
 from core.sieve import DEVICE_CLIENT_NAME, SieveError, SieveManager, device_login  # noqa: E402
 from core.updater import Updater, spawn_startup_check  # noqa: E402
@@ -732,6 +732,38 @@ class Api:
     def update_engines(self) -> dict:
         return _APP.engines.update_ytdlp()
 
+    # -------------------------------------- saved logins (v1.9.33)
+    def clear_saved_logins(self) -> dict:
+        """Delete the cookies + localStorage the app stored for websites.
+
+        Cookies and the open page's storage go at once. The rest of the Edge
+        profile (localStorage of other sites, caches) is locked by WebView2
+        while the window is open, so that part is wiped on the next start.
+        """
+        out = {"ok": False, "cookies_cleared": False, "restart_required": True}
+        try:
+            if _APP.browser:
+                _APP.browser.clear_cookies()
+                out["cookies_cleared"] = True
+        except Exception as e:
+            _APP.logm.exception("clear cookies", e)
+            out["error"] = repr(e)
+        try:
+            if _APP.browser:
+                _APP.browser.evaluate_js(
+                    "try{localStorage.clear();sessionStorage.clear()}catch(e){};1;")
+        except Exception as e:
+            _APP.logm.log("clear page storage failed: %r" % e, level="debug")
+        try:
+            out["ok"] = bool(browser_profile.request_clear(default_data_dir())["ok"])
+        except OSError as e:
+            _APP.logm.exception("queue profile wipe", e)
+            out["ok"] = out["cookies_cleared"]
+        _APP.logm.log("saved logins cleared (cookies=%s) - profile wipe queued for next start"
+                      % out["cookies_cleared"], event="browser_data_clear",
+                      cookies_cleared=out["cookies_cleared"], restart_required=True)
+        return out
+
     # --------------------------------------------------- v1.9.12 self-update
     def check_updates(self) -> dict:
         r = _APP.updater.check(force=True)
@@ -838,7 +870,16 @@ class App:
         The selftest is not affected - it calls webview.start() itself and
         stays private, so a smoke test never reads or writes real logins.
         """
-        path = os.path.join(default_data_dir(), "webview")
+        path = browser_profile.profile_dir(default_data_dir())
+        # v1.9.33: a wipe queued from Settings runs before the window opens
+        wipe = browser_profile.apply_pending(default_data_dir())
+        if wipe["cleared"]:
+            self.logm.log("saved logins cleared: %d profile files removed" % wipe["removed"],
+                          event="browser_data_cleared", removed=wipe["removed"])
+        elif wipe["removed"] or wipe["failed"]:
+            self.logm.log("profile wipe incomplete: %d files left, will retry" % wipe["failed"],
+                          level="warning", event="browser_data_clear_incomplete",
+                          removed=wipe["removed"], failed=wipe["failed"])
         try:
             os.makedirs(path, exist_ok=True)
         except OSError as e:

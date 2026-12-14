@@ -15,6 +15,7 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
+import android.webkit.WebStorage
 import android.webkit.JavascriptInterface
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
@@ -22,6 +23,7 @@ import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageButton
@@ -239,6 +241,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<ImageButton>(R.id.btnFwd).setOnClickListener { if (web.canGoForward()) web.goForward() }
         findViewById<ImageButton>(R.id.btnReload).setOnClickListener { web.reload() }
         findViewById<ImageButton>(R.id.btnLogs).setOnClickListener { startActivity(Intent(this, LogsActivity::class.java)) }
+        findViewById<ImageButton>(R.id.btnSettings).setOnClickListener { showSettingsDialog() }
         startProgressTicker() // v1.4.0: live download percent on the chip
         findViewById<ImageButton>(R.id.btnPaste).setOnClickListener { openFromClipboard() }
         findViewById<ImageButton>(R.id.btnFav).apply { // v1.9.21: ★ บันทึกหน้าปัจจุบันเป็นเว็บโปรด
@@ -953,6 +956,71 @@ class MainActivity : AppCompatActivity() {
                 Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
                 renderSheet()
             }
+        }
+    }
+
+    /** v1.9.33: settings sheet - today it holds the saved-login wipe, the
+     *  button a shared phone needs. */
+    private fun showSettingsDialog() {
+        val density = resources.displayMetrics.density
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding((20 * density).toInt(), (8 * density).toInt(), (20 * density).toInt(), 0)
+        }
+        box.addView(TextView(this).apply {
+            text = getString(R.string.clear_login_hint)
+            setTextColor(0xFF93A4C3.toInt())
+            textSize = 13f
+        })
+        box.addView(Button(this).apply {
+            text = getString(R.string.clear_login_btn)
+            setOnClickListener { confirmClearSavedLogins() }
+        })
+        AlertDialog.Builder(this)
+            .setTitle(R.string.settings_title)
+            .setView(box)
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun confirmClearSavedLogins() {
+        AlertDialog.Builder(this)
+            .setMessage(R.string.clear_login_confirm)
+            .setPositiveButton(R.string.clear_login_yes) { _, _ -> clearSavedLogins() }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    /** v1.9.33: drop every cookie and all web storage so the next visitor of
+     *  a shared phone has to log in again. Never throws into the UI thread. */
+    private fun clearSavedLogins() {
+        try {
+            CookieManager.getInstance().removeAllCookies { cookiesGone ->
+                runOnUiThread {
+                    val storageGone = try {
+                        WebStorage.getInstance().deleteAllData()
+                        true
+                    } catch (t: Throwable) {
+                        FileLog.event("browser_data_clear_error", mapOf(
+                            "where" to "webstorage", "error" to t.toString().take(200)))
+                        false
+                    }
+                    FileLog.event("browser_data_cleared", mapOf(
+                        "cookies" to cookiesGone, "storage" to storageGone))
+                    FileLog.app("INFO", "app", "saved logins cleared: cookies=$cookiesGone storage=$storageGone")
+                    Toast.makeText(
+                        this,
+                        if (cookiesGone && storageGone) R.string.clear_login_done else R.string.clear_login_failed,
+                        Toast.LENGTH_LONG,
+                    ).show()
+                    web.reload()
+                }
+            }
+            CookieManager.getInstance().flush()
+        } catch (t: Throwable) {
+            FileLog.event("browser_data_clear_error", mapOf(
+                "where" to "removeAllCookies", "error" to t.toString().take(200)))
+            Toast.makeText(this, R.string.clear_login_failed, Toast.LENGTH_LONG).show()
         }
     }
 

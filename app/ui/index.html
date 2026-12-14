@@ -205,6 +205,12 @@ footer{padding:6px 16px;border-top:1px solid var(--line);color:var(--faint);font
       <label>หน้าเว็บเริ่มต้น</label>
       <input type="text" id="sStartPage">
     </div>
+    <div class="card">
+      <h2>🔐 ล็อกอินที่บันทึกไว้</h2>
+      <div class="hint">แอปเก็บคุกกี้และ localStorage ของเว็บไว้ในโปรไฟล์ Edge ของแอป (%APPDATA%\VDOGrabber\webview) เพื่อไม่ต้องล็อกอินใหม่ทุกครั้ง — ถ้าเครื่องนี้มีคนอื่นใช้ร่วมกัน กดล้างได้</div>
+      <div style="margin-top:10px"><button class="act" onclick="clearSavedLogins()">🧹 ล้างข้อมูลล็อกอินที่บันทึกไว้</button></div>
+      <div class="hint" id="clearLoginState"></div>
+    </div>
   </div>
   <div class="card">
     <h2>🚫 ยกเว้นเว็บไซต์</h2>
@@ -684,6 +690,19 @@ function saveSettings(){
   py().set_setting('start_page', document.getElementById('sStartPage').value.trim());
   py().set_setting('update_check_interval_hours', parseInt(document.getElementById('sUpdHours').value) || 0);
   status('บันทึกการตั้งค่าแล้ว'); setTimeout(refresh, 400);
+}
+function clearSavedLogins(){
+  if (!confirm('ล้างคุกกี้และ localStorage ของทุกเว็บที่แอปจำไว้?\nทุกเว็บจะต้องล็อกอินใหม่')) return;
+  const el = document.getElementById('clearLoginState');
+  if (el) el.textContent = 'กำลังล้าง…';
+  Promise.resolve(py().clear_saved_logins()).then(r => {
+    const ok = r && r.ok;
+    status(ok ? 'ล้างคุกกี้แล้ว — ปิดและเปิดแอปอีกครั้งเพื่อล้าง localStorage ของทุกเว็บ'
+              : 'ล้างไม่สำเร็จ — ดู app.log');
+    if (el) el.textContent = ok
+      ? 'ล้างคุกกี้ของทุกเว็บแล้ว · localStorage ของทุกเว็บจะถูกล้างตอนปิดและเปิดแอปใหม่'
+      : ('ล้างไม่สำเร็จ: ' + ((r && r.error) || 'ไม่ทราบสาเหตุ'));
+  }).catch(e => { if (el) el.textContent = 'ล้างไม่สำเร็จ: ' + e; });
 }
 function updateEngine(){
   status('กำลังอัปเดต yt-dlp…');

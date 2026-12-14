@@ -64,6 +64,15 @@
     <string name="empty_fav">ยังไม่มีเว็บโปรด — กดปุ่ม ★ ด้านบนเพื่อบันทึกหน้าปัจจุบัน (กดค้างเพื่อเปิดรายการ)</string>
     <string name="fav_go">🌐 เปิด</string>
     <string name="favorites">เว็บโปรด</string>
+
+    <!-- v1.9.33: settings + clearing the saved web logins -->
+    <string name="settings_title">ตั้งค่า</string>
+    <string name="clear_login_btn">🧹 ล้างข้อมูลล็อกอินที่บันทึกไว้</string>
+    <string name="clear_login_hint">แอปจำคุกกี้และ localStorage ของเว็บไว้ เพื่อไม่ต้องล็อกอินใหม่ทุกครั้ง — ใช้เมื่อเครื่องนี้มีคนอื่นใช้ร่วมกัน</string>
+    <string name="clear_login_confirm">ล้างคุกกี้และ localStorage ทั้งหมด? ทุกเว็บที่ล็อกอินไว้จะต้องล็อกอินใหม่</string>
+    <string name="clear_login_yes">ล้างข้อมูล</string>
+    <string name="clear_login_done">ล้างข้อมูลล็อกอินแล้ว — โหลดหน้าใหม่</string>
+    <string name="clear_login_failed">ล้างข้อมูลไม่สำเร็จ</string>
     <string name="tab_downloading">กำลังดาวน์โหลด (%1$d)</string>
     <string name="tab_done">ดาวน์โหลดเสร็จแล้ว (%1$d)</string>
     <string name="empty_found">ยังไม่พบวิดีโอในหน้านี้ — เล่นวิดีโอรอสักครู่</string>
