@@ -55,6 +55,30 @@ def test_media_store_lru() -> bool:
     return True
 
 
+def test_media_store_downloaded_flag() -> bool:
+    """v1.9.35: a downloaded URL keeps a flag (and survives a restart)."""
+    from main import MediaStore
+
+    log = type("L", (), {"log": staticmethod(lambda *a, **k: None)})()
+    with tempfile.TemporaryDirectory() as d:
+        store = MediaStore(log, data_dir=d)
+        store.add({"url": "http://x/a.mp4", "kind": "mp4", "via": "t"})
+        store.add({"url": "http://x/b.mp4", "kind": "mp4", "via": "t"})
+        assert not any(r["downloaded"] for r in store.list()), "new items start not downloaded"
+
+        assert store.mark_downloaded("http://x/a.mp4") is True, "first mark is new"
+        assert store.mark_downloaded("http://x/a.mp4") is False, "second mark is repeat"
+        flags = {r["url"]: r["downloaded"] for r in store.list()}
+        assert flags["http://x/a.mp4"] is True, f"a.mp4 must be flagged, got {flags}"
+        assert flags["http://x/b.mp4"] is False, f"b.mp4 must stay plain, got {flags}"
+
+        # a fresh store (app restart) still knows the URL
+        again = MediaStore(log, data_dir=d)
+        assert again.is_downloaded("http://x/a.mp4"), "flag must persist on disk"
+        assert not again.is_downloaded("http://x/b.mp4"), "unknown URL must stay plain"
+    return True
+
+
 # ------------------------------------------------------ DownloadManager prune
 def _manager_with_history(n: int, statuses: list[str]) -> DownloadManager:
     settings = type("S", (), {"get": staticmethod(lambda k: 3)})()
@@ -732,6 +756,65 @@ def test_detector_skips_audio_only() -> bool:
     # the download guard uses the same floor as the verifier
     from core.downloader import MIN_MEDIA_BYTES
     assert MIN_MEDIA_BYTES >= 1024, "a stub floor must be well above a header"
+    return True
+
+
+def test_detector_x_streams() -> bool:
+    """v1.9.34/v1.9.35: X listed only blob: players after a post-page refresh,
+    then listed single fragments. The list must drop blob: and the fragment
+    shapes (/vid/avc1/<n>/<m>/..., .m4s) but keep a whole-file .mp4 and the
+    /pl/ .m3u8 playlist."""
+    import core.detector as detector
+    from core.detector import build_report
+
+    for name, js in (("desktop", detector.DETECT_JS),
+                     ("android", detector._android_inject_js())):
+        assert "TWIMG_RE" in js, name + " declares the twimg host rule"
+        assert "TWIMG_SEG_RE" in js, name + " declares the fragment rule"
+        assert "M4S_RE" in js, name + " declares the .m4s rule"
+        assert "isMediaUrl(" in js, name + " applies the twimg rule"
+        assert "|m4s|" not in js, name + " must not treat .m4s as media"
+        assert "kind: 'blob'" not in js, name + " must not report a blob row"
+
+    blob = json.dumps({"item": {"url": "blob:https://x.com/abc", "kind": "blob"}})
+    assert build_report(blob) is None, "a blob: report must be dropped"
+
+    # field log 2026-12-14: these four shapes all downloaded unplayable files
+    dropped = [
+        "https://video.twimg.com/amplify_video/1/vid/avc1/33000/36000/480x848/a.mp4?tag=12",
+        "https://video.twimg.com/amplify_video/1/vid/avc1/0/0/480x848/a.mp4?tag=12",
+        "https://video.twimg.com/amplify_video/1/vid/avc1/640x360/seg-1.m4s?tag=1",
+        "https://video.twimg.com/amplify_video/1/pl/mp4a/32000/a.m3u8?tag=1",
+    ]
+    whole = "https://video.twimg.com/ext_tw_video/1/pu/vid/1280x720/abc.mp4?tag=12"
+    for u in dropped:
+        assert build_report(json.dumps({"item": {"url": u, "kind": "media"}})) is None, \
+            "fragment must be dropped: " + u
+
+    good = "https://video.twimg.com/amplify_video/1/pl/zOfSlfmWJdd-4_p0.m3u8?tag=29"
+    for keep in (good, whole):
+        rep = build_report(json.dumps({"item": {"url": keep, "kind": "media"}}))
+        assert rep and rep["url"] == keep, "a whole clip must be kept: " + keep
+
+    media = re.compile(r"\.(mp4|m3u8|mpd|webm|mkv|flv|mov|avi|mp3|m4a|aac|ts|3gp)(\?|#|$)", re.I)
+    twimg = re.compile(r"^https?://video\.twimg\.com/", re.I)
+    seg = re.compile(r"/vid/avc1/\d+/\d+/", re.I)
+    m4s = re.compile(r"\.m4s(\?|#|$)", re.I)
+    audio = re.compile(r"/aud/|/mp4a/|/audio/|\.(m4a|mp3|aac|ogg|opus|wav)(\?|#|$)", re.I)
+
+    def is_media(u):
+        if m4s.search(u) or seg.search(u) or audio.search(u):
+            return False
+        return bool(media.search(u) or twimg.search(u))
+
+    assert is_media(good), "the /pl/ .m3u8 playlist must be detected"
+    assert is_media(whole), "a whole-file .mp4 must be detected"
+    for u in dropped:
+        assert not is_media(u), "a twimg fragment must be ignored: " + u
+    assert audio.search("https://video.twimg.com/amplify_video/1/aud/mp4a/32000/x.m4s?tag=1"), \
+        "the audio-only guard still catches X's audio path"
+    assert is_media("https://example.com/clip.mp4"), "a plain media URL stays detectable"
+    assert not is_media("https://example.com/index.html"), "an ordinary page must be ignored"
     return True
 
 
@@ -1670,6 +1753,7 @@ def main() -> int:
         "sieve_file_download": test_sieve_file_download_uses_bearer_and_relative_url,
         "sieve_poll_backoff": test_sieve_poll_backoff,
         "media_store_lru": test_media_store_lru,
+        "media_store_downloaded": test_media_store_downloaded_flag,
         "prune_keeps_running": test_prune_keeps_running_jobs,
         "prune_noop_under_limit": test_prune_noop_under_limit,
         "prune_frees_finished": test_prune_frees_finished_jobs,
@@ -1694,6 +1778,7 @@ def main() -> int:
         "detector_skips_audio_only": test_detector_skips_audio_only,
         "browser_profile_persists": test_browser_profile_persists,
         "browser_profile_clear": test_browser_profile_clear,
+        "detector_x_streams": test_detector_x_streams,
         "analyze_events_parse_and_diagnose": test_analyze_events_parsing_and_diagnosis,
         "analyze_events_clean_log": test_analyze_events_clean_log_has_no_known_problem,
         "analyze_events_cli": test_analyze_events_cli_missing_file_and_filter,

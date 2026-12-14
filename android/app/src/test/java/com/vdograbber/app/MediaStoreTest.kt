@@ -112,4 +112,33 @@ class MediaStoreTest {
         assertEquals("https://site/player/1/", urls[4])
         MediaStore.clear()
     }
+
+    // ---------------------- v1.9.35 downloaded links (โหลดอีกครั้ง button)
+
+    @Test
+    fun `downloaded urls persist and flag the row`() {
+        val dir = java.io.File(System.getProperty("java.io.tmpdir"), "vg-dl-${System.nanoTime()}")
+        dir.mkdirs()
+        try {
+            DownloadedUrls.init(dir)
+            MediaStore.clear()
+            MediaStore.add("http://x/seen.mp4", "mp4", "t", "p", "T")
+            MediaStore.add("http://x/new.mp4", "mp4", "t", "p", "T")
+            assertTrue("nothing downloaded yet", MediaStore.list().none { it.downloaded })
+
+            assertTrue("first mark is new", DownloadedUrls.mark("http://x/seen.mp4"))
+            assertFalse("second mark is a repeat", DownloadedUrls.mark("http://x/seen.mp4"))
+            val flags = MediaStore.list().associate { it.url to it.downloaded }
+            assertTrue("seen row must be flagged", flags["http://x/seen.mp4"] == true)
+            assertFalse("new row must stay plain", flags["http://x/new.mp4"] == true)
+
+            // a re-init (app restart) still knows the URL
+            DownloadedUrls.init(java.io.File(dir.absolutePath))
+            assertTrue("flag must persist on disk", DownloadedUrls.contains("http://x/seen.mp4"))
+            assertFalse("unknown URL stays plain", DownloadedUrls.contains("http://x/new.mp4"))
+            MediaStore.clear()
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
 }

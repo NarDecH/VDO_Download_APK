@@ -22,16 +22,33 @@ import shutil
 import subprocess
 import tempfile
 
+# v1.9.35: a /vid/avc1/<start>/<end>/ URL is one stream fragment, not a clip
+_TWIMG_SEG_RE = re.compile(r"/vid/avc1/\d+/\d+/", re.I)
+
 # Unique globals so re-injection after navigation is idempotent.
 DETECT_JS = r"""
 (function () {
   if (window.__vgDetect) { window.__vgDetect.scan(); return; }
 
   const MEDIA_RE = /\.(mp4|m3u8|mpd|webm|mkv|flv|mov|avi|mp3|m4a|aac|ts|3gp)(\?|#|$)/i;
+  // v1.9.35: a DASH piece is no clip - never list one
+  const M4S_RE = /\.m4s(\?|#|$)/i;
   // v1.9.31 (field log 2026-12-10): an audio-only rendition is not a video -
   // X serves them as /aud/mp4a/0/0/<bitrate>/x.mp4 and /pl/mp4a/...m3u8, and
   // downloading one gave a 781-byte stub. Never list them.
   const AUDIO_ONLY_RE = /\/aud\/|\/mp4a\/|\/audio\/|\.(m4a|mp3|aac|ogg|opus|wav)(\?|#|$)/i;
+  // v1.9.35 (field log 2026-12-14): X also exposes single fragments
+  // (/vid/avc1/<start>/<end>/... name.mp4 and .m4s). yt-dlp saved one and
+  // verify rejected it every time - a range URL is a 3-second piece, and the
+  // 0/0 rows are 820-byte init stubs with no picture at all. Drop the range
+  // and .m4s shapes, but keep a whole-file .mp4 (and the /pl/ playlist).
+  const TWIMG_RE = /^https?:\/\/video\.twimg\.com\//i;
+  const TWIMG_SEG_RE = /\/vid\/avc1\/\d+\/\d+\//i;
+  function isMediaUrl(u) {
+    const s = String(u);
+    if (M4S_RE.test(s) || TWIMG_SEG_RE.test(s)) return false;
+    return MEDIA_RE.test(s) || TWIMG_RE.test(s);
+  }
   const found = new Map();          // url -> report object
   let apiReady = false, pending = [];
 
@@ -67,7 +84,13 @@ DETECT_JS = r"""
   function report(url, kind, extra) {
     if (!url || url.startsWith('javascript:') || url.startsWith('about:')) return;
     if (AUDIO_ONLY_RE.test(url)) return;
-    if (url.startsWith('blob:')) { send(Object.assign({ url: url, kind: 'blob', label: 'MSE stream (in-memory)' }, extra)); return; }
+    // v1.9.34: a blob: URL exists only inside the page, the engine can never
+    // fetch it - keep it out of the list entirely (an unusable row was worse
+    // than no row: on X it hid the real streams)
+    if (url.startsWith('blob:')) return;
+    // v1.9.35: a fragment cannot be downloaded as a clip - drop it here too,
+    // because <video src> call sites reach report() without isMediaUrl()
+    if (M4S_RE.test(url) || TWIMG_SEG_RE.test(url)) return;
     send(Object.assign({ url: url, kind: classify(url, kind) }, extra || {}));
   }
 
@@ -95,7 +118,7 @@ DETECT_JS = r"""
         } catch (e) {}
       });
       document.querySelectorAll('a[href]').forEach(function (a) {
-        if (MEDIA_RE.test(a.href) && !a.href.startsWith('blob:')) report(a.href, null, { label: 'link: ' + (a.textContent || '').trim().slice(0, 60) });
+        if (isMediaUrl(a.href)) report(a.href, null, { label: 'link: ' + (a.textContent || '').trim().slice(0, 60) });
       });
     } catch (e) {}
   }
@@ -108,7 +131,7 @@ DETECT_JS = r"""
         window.fetch = function (input, init) {
           try {
             const u = (typeof input === 'string') ? input : (input && input.url) || '';
-            if (MEDIA_RE.test(u) || /\/(manifest|playlist|master|index)\.(m3u8|mpd)/i.test(u)) {
+            if (isMediaUrl(u) || /\/(manifest|playlist|master|index)\.(m3u8|mpd)/i.test(u)) {
               report(new URL(u, location.href).href, null, { label: 'network (fetch)', via: 'fetch' });
             }
           } catch (e) {}
@@ -120,7 +143,7 @@ DETECT_JS = r"""
         window.XMLHttpRequest.prototype.__vgOpen = true;
         window.XMLHttpRequest.prototype.open = function (method, u) {
           try {
-            if (MEDIA_RE.test(String(u)) || /\/(manifest|playlist|master|index)\.(m3u8|mpd)/i.test(String(u))) {
+            if (isMediaUrl(String(u)) || /\/(manifest|playlist|master|index)\.(m3u8|mpd)/i.test(String(u))) {
               report(new URL(u, location.href).href, null, { label: 'network (xhr)', via: 'xhr' });
             }
           } catch (e) {}
@@ -134,7 +157,7 @@ DETECT_JS = r"""
   function scanResources() {
     try {
       performance.getEntriesByType('resource').forEach(function (r) {
-        if (MEDIA_RE.test(r.name)) {
+        if (isMediaUrl(r.name)) {
           // same-origin (or CORS-exposed) responses carry real byte counts
           const size = r.transferSize > 0 ? r.transferSize + r.encodedBodySize : 0;
           report(r.name, null, { label: 'network (timing)', byte_hint: size || '' });
@@ -171,11 +194,11 @@ DETECT_JS = r"""
               if (s.src) report(s.src, null, { label: "iframe: <source>", via: "iframe scan" });
             });
             doc.querySelectorAll("a[href]").forEach(function (a) {
-              if (MEDIA_RE.test(a.href)) report(a.href, null, { label: "iframe: link", via: "iframe scan" });
+              if (isMediaUrl(a.href)) report(a.href, null, { label: "iframe: link", via: "iframe scan" });
             });
             if (win && win.performance) {
               win.performance.getEntriesByType("resource").forEach(function (r) {
-                if (MEDIA_RE.test(r.name)) {
+                if (isMediaUrl(r.name)) {
                   const size = r.transferSize > 0 ? r.transferSize + r.encodedBodySize : 0;
                   report(r.name, null, { label: "iframe: network", via: "iframe scan", byte_hint: size || "" });
                 }
@@ -260,7 +283,7 @@ DETECT_JS = r"""
     if (!btn) return;
     const v = pickVideo(doc, win);
     const src = v ? (v.currentSrc || v.src || '') : '';
-    if (!v || !/^https?:/i.test(src)) {
+    if (!v || !/^https?:/i.test(src) || M4S_RE.test(src) || TWIMG_SEG_RE.test(src)) {
       btn.style.display = 'none';
       btn.__vgUrl = '';
       return;
@@ -373,6 +396,7 @@ TOOLBAR_JS = r"""
     .item small{color:#7d8db1;word-break:break-all}
     .row{display:flex;gap:6px;margin-top:6px;align-items:center;flex-wrap:wrap}
     .dlbtn{background:#16a34a;color:#fff;border-radius:7px;padding:4px 10px;font-weight:600;cursor:pointer;border:0;font-size:12px}
+    .dlbtn.again{background:#2563eb}
     .fmtbtn{background:#243354;color:#cdd6e6;border-radius:6px;padding:3px 8px;cursor:pointer;border:0;font-size:11.5px}
     .fmtbtn:hover{background:#33477a}
     .fmts{display:none;margin-top:6px}
@@ -566,6 +590,18 @@ TOOLBAR_JS = r"""
     sync: function () { urlbox.value = location.href; },
     media: function (rep) { __vgToolbar.render(rep); window.__vgCount = (window.__vgCount || 0) + 1;
       badge.style.display = 'inline-block'; badge.textContent = String(window.__vgCount); },
+    // v1.9.35: Python marked this URL as downloaded -> repaint its button
+    markDone: function (url) {
+      try {
+        const key = String(url || '').slice(0, 200);
+        if (!key) return;
+        const it = list.querySelector('[data-key="' + CSS.escape(key) + '"]');
+        if (!it) return;
+        const b = it.querySelector('.dlbtn');
+        if (!b) return;
+        b.classList.add('again'); b.textContent = '🔁 โหลดอีกครั้ง';
+      } catch (e) {}
+    },
     render: function (rep) {
       const empty = list.querySelector('.empty'); if (empty) empty.remove();
       const existing = list.querySelector('[data-key="' + CSS.escape(rep.url.slice(0, 200)) + '"]');
@@ -577,10 +613,13 @@ TOOLBAR_JS = r"""
       const thumb = rep.poster
         ? '<img src="' + escAttr(rep.poster.replace(/"/g, '%22')) + '" onerror="this.parentElement.textContent=\'🎬\'" alt="" referrerpolicy="no-referrer">'
         : '🎬';
+      // v1.9.35: a link that was downloaded before gets a blue button that
+      // says "โหลดอีกครั้ง" so the user knows the file is already on disk
+      const done = rep.downloaded === true;
       div.innerHTML = '<div class="thumb">' + thumb + '</div><div class="body">' +
         '<b>' + label + (q ? ' — ' + q : '') + '</b><small>' + sizeTxt + (sizeTxt ? ' · ' : '') + rep.url.slice(0, 160) + '</small>' +
         '<div class="row">' +
-        '<button class="dlbtn" data-url="' + encodeURIComponent(rep.url) + '" data-ref="' + encodeURIComponent(location.href) + '">⬇ ดาวน์โหลด</button>' +
+        '<button class="dlbtn' + (done ? ' again' : '') + '" data-url="' + encodeURIComponent(rep.url) + '" data-ref="' + encodeURIComponent(location.href) + '">' + (done ? '🔁 โหลดอีกครั้ง' : '⬇ ดาวน์โหลด') + '</button>' +
         '<button class="fmtbtn" data-url="' + encodeURIComponent(rep.url) + '">รูปแบบ/คุณภาพ</button>' +
         (rep.kind === 'embed' ? '<button class="fmtbtn" data-open="' + encodeURIComponent(rep.url) + '" title="เปิดหน้า embed นี้เป็นหน้าหลัก แล้วสแกนวิดีโอต่อ">🌐 เปิดหน้า embed</button>' : '') +
         '</div>' +
@@ -679,7 +718,8 @@ def check_pair_sync() -> dict:
 
     # v1.9.31: the floating download button must exist on both sides too
     markers = ["scanIframes", "EMBED_RE", "MEDIA_RE", "contentDocument",
-               "__vg_dl_btn", "ovInstall", "__vgOverlayTap", "AUDIO_ONLY_RE"]
+               "__vg_dl_btn", "ovInstall", "__vgOverlayTap", "AUDIO_ONLY_RE",
+               "TWIMG_RE", "TWIMG_SEG_RE", "M4S_RE", "isMediaUrl"]
     dm = {m: (m in DETECT_JS) for m in markers}
     am = {m: (m in ANDROID_INJECT_JS) for m in markers}
     checks["marker_parity"] = dm == am
@@ -699,7 +739,18 @@ def build_report(payload_json: str, page_url: str = "") -> dict | None:
         data = json.loads(payload_json)
         item = data.get("item") or {}
         url = str(item.get("url") or "").strip()
-        if not url or not url.startswith(("http", "blob")):
+        # v1.9.34: blob: lives only inside the page - never list what the
+        # engine cannot fetch (X listed an MSE player instead of its streams)
+        if not url or not url.startswith("http"):
+            return None
+        # v1.9.35: a /vid/avc1/<n>/<m>/ fragment or a .m4s file is a 3-second
+        # piece (or an 820-byte init stub) - the engine cannot use it. A whole
+        # clip .mp4 and the /pl/ .m3u8 playlist stay.
+        head = url.split("?", 1)[0].split("#", 1)[0]
+        if head.lower().endswith(".m4s") or _TWIMG_SEG_RE.search(head):
+            return None
+        # v1.9.31/v1.9.35: X's audio-only rendition (/aud/, /mp4a/) is no video
+        if "/aud/" in head or "/mp4a/" in head:
             return None
         # poster/byte_hint are optional metadata for the thumbnail + size
         # display (v1.9.19); absent on every legacy report path

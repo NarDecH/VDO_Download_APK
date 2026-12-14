@@ -166,11 +166,65 @@ def clipboard_url(raw: str) -> str:
 class MediaStore:
     """Deduplicated list of videos detected across pages."""
 
-    def __init__(self, log, limit: int = 300):
+    # v1.9.35: how many "already downloaded" URLs to remember on disk
+    DONE_KEEP = 500
+
+    def __init__(self, log, limit: int = 300, data_dir: str = ""):
         self.log = log
         self.limit = limit
         self.items: dict[str, dict] = {}
         self._lock = threading.Lock()
+        # v1.9.35: URLs that already went through a download job. Every list
+        # that shows a download button reads this, so a known link offers
+        # "โหลดอีกครั้ง" instead of "ดาวน์โหลด". Saved to downloaded_media.json
+        # because the point is "ever downloaded", not "this session".
+        self.done_path = os.path.join(data_dir, "downloaded_media.json") if data_dir else ""
+        self.done: dict[str, float] = {}
+        self._load_done()
+
+    def _load_done(self) -> None:
+        if not self.done_path or not os.path.exists(self.done_path):
+            return
+        try:
+            with open(self.done_path, "r", encoding="utf-8") as f:
+                raw = json.load(f)
+            if isinstance(raw, dict):
+                self.done = {str(k): float(v) for k, v in raw.items()
+                             if isinstance(k, str) and isinstance(v, (int, float))}
+        except (OSError, ValueError, TypeError) as e:
+            if self.log:
+                self.log.log("downloaded list load failed: %r" % e, level="warning")
+
+    def _save_done_locked(self) -> None:
+        if not self.done_path:
+            return
+        try:
+            os.makedirs(os.path.dirname(self.done_path), exist_ok=True)
+            tmp = self.done_path + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(self.done, f, ensure_ascii=False, indent=1)
+            os.replace(tmp, self.done_path)
+        except OSError as e:
+            if self.log:
+                self.log.log("downloaded list save failed: %r" % e, level="error")
+
+    def mark_downloaded(self, url: str) -> bool:
+        """Remember a URL as downloaded. True when this is the first time."""
+        key = str(url or "")[:400]
+        if not key:
+            return False
+        with self._lock:
+            known = key in self.done
+            self.done[key] = time.time()
+            if len(self.done) > self.DONE_KEEP:
+                keep = sorted(self.done.items(), key=lambda kv: kv[1])[-self.DONE_KEEP :]
+                self.done = dict(keep)
+            self._save_done_locked()
+        return not known
+
+    def is_downloaded(self, url: str) -> bool:
+        with self._lock:
+            return str(url or "")[:400] in self.done
 
     def add(self, report: dict) -> bool:
         key = report["url"][:400]
@@ -185,7 +239,14 @@ class MediaStore:
 
     def list(self) -> list[dict]:
         with self._lock:
-            return list(self.items.values())[-self.limit :]
+            items = list(self.items.values())[-self.limit :]
+            done = self.done
+            out = []
+            for it in items:
+                row = dict(it)
+                row["downloaded"] = str(row.get("url") or "")[:400] in done
+                out.append(row)
+            return out
 
     def clear(self) -> None:
         with self._lock:
@@ -315,6 +376,8 @@ class Api:
                           level="debug", event="media_ignored_excluded", page=page_url[:200])
             return
         rep["first_seen"] = time.time()
+        # v1.9.35: a link that was downloaded before shows "โหลดอีกครั้ง"
+        rep["downloaded"] = _APP.media.is_downloaded(rep["url"])
         rep.setdefault("size", rep.get("byte_hint") or 0)   # refined by the background probe
         if _APP.media.add(rep):
             _APP.logm.log("media found: %s (%s) via %s" % (rep["url"][:120], rep["kind"], rep["via"]),
@@ -362,6 +425,18 @@ class Api:
             page_title=str(spec.get("page_title") or ""),
         )
         _APP.push_control("download_update", job.public())
+        # v1.9.35: mark the link so its row (page panel + Control Center)
+        # offers "โหลดอีกครั้ง" from now on, even after a restart.
+        first = _APP.media.mark_downloaded(url)
+        item = _APP.media.items.get(url[:400])
+        if item:
+            item["downloaded"] = True
+        if first:
+            _APP.logm.log("media already downloaded: %s" % url[:120],
+                          event="media_downloaded", url=url)
+        _APP.push_browser("media_downloaded", {"url": url, "downloaded": True})
+        if item:
+            _APP.push_control("media_downloaded", item)
         return {"ok": True, "job": job.public()}
 
     def download_cancel(self, job_id: str) -> dict:
@@ -810,7 +885,7 @@ class App:
         self.settings = Settings(self.data_dir, self.logm)
         self.logm.set_level(self.settings.get("log_level"))
         self.engines = EngineManager(self.data_dir, self.logm)
-        self.media = MediaStore(self.logm)
+        self.media = MediaStore(self.logm, data_dir=self.data_dir)
         self.favorites = FavoritesStore(self.data_dir, self.logm)   # v1.9.21
         self.downloads = DownloadManager(self.settings, self.engines, self.logm, push_ui=self._push)
         self.sieve = SieveManager(self.settings, self.logm, self.data_dir, push_ui=self._push)
@@ -853,6 +928,10 @@ class App:
                 # background size probe refined the item -> repaint its row
                 self.browser.evaluate_js("window.__vgToolbar && window.__vgToolbar.render(%s); 1;"
                                          % json.dumps(payload, ensure_ascii=False, default=str))
+            elif event == "media_downloaded":
+                # v1.9.35: swap the row's button to "โหลดอีกครั้ง"
+                self.browser.evaluate_js("window.__vgToolbar && window.__vgToolbar.markDone(%s); 1;"
+                                         % json.dumps(str(payload.get("url") or ""), ensure_ascii=False))
         except Exception as e:
             self.logm.log("push_browser failed: %r" % e, level="debug")
 
@@ -900,15 +979,27 @@ class App:
         )
         self.browser.events.loaded += self._on_loaded
 
-        self.control = webview.create_window(
+        self.control = self._create_control()
+        webview.start(func=self._post_start, gui="edgechromium",
+                      debug="--debug" in sys.argv, **self._browser_profile_args())
+
+    def _create_control(self) -> webview.Window:
+        """Build the Control Center window (hidden until the user asks)."""
+        win = webview.create_window(
             "%s — Control Center" % APP_NAME,
             url=os.path.join(self.ui_dir, "index.html"),
             js_api=self.api,
             width=980, height=720, min_size=(760, 560),
             hidden=True, background_color="#0b1020",
         )
-        webview.start(func=self._post_start, gui="edgechromium",
-                      debug="--debug" in sys.argv, **self._browser_profile_args())
+        win.events.closed += self._on_control_closed
+        return win
+
+    def _on_control_closed(self):
+        """The user closed the window with X: pywebview drops the instance, so
+        show()/restore() would silently do nothing on the next ⚙️ click."""
+        self.control = None
+        self.logm.log("control center closed by user", event="control_closed")
 
     def _post_start(self):
         """Runs once the GUI loop is alive: engine warm-up + watchdog."""
@@ -996,15 +1087,27 @@ class App:
             self.logm.log("on_loaded injection failed: %r" % e, level="warning", event="inject_error", error=repr(e))
 
     def show_control(self):
-        _APP.logm.log("control center shown", event="control_shown")
-        # show + restore so an already-open (but hidden behind the browser)
-        # window actually comes to the front instead of silently staying put
-        _APP.control.restore()
-        _APP.control.show()
+        # v1.9.34: a closed Control Center window is gone for good - pywebview
+        # drops the instance, so restore()/show() became silent no-ops and the
+        # ⚙️ button looked dead. Rebuild the window instead.
+        if _APP.browser is None:
+            return
         try:
-            _APP.control.evaluate_js("window.__onEvent && window.__onEvent('state_changed', %s); 1;" % json.dumps(_APP.api.get_state(), ensure_ascii=False, default=str))
-        except Exception:
-            pass
+            if _APP.control is None:
+                _APP.control = _APP._create_control()
+                _APP.logm.log("control center recreated after close", event="control_recreated")
+            _APP.logm.log("control center shown", event="control_shown")
+            # show + restore so an already-open (but hidden behind the browser)
+            # window actually comes to the front instead of silently staying put
+            _APP.control.restore()
+            _APP.control.show()
+            try:
+                _APP.control.evaluate_js("window.__onEvent && window.__onEvent('state_changed', %s); 1;" % json.dumps(_APP.api.get_state(), ensure_ascii=False, default=str))
+            except Exception:
+                pass
+        except Exception as e:
+            _APP.logm.log("control center failed to open: %r" % e, level="warning",
+                          event="control_show_failed", error=repr(e))
 
 
 def selftest() -> int:

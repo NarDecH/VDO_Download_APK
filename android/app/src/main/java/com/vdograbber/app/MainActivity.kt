@@ -137,6 +137,7 @@ class MainActivity : AppCompatActivity() {
         FileLog.init(applicationContext)
         PausedJobs.init(filesDir) // v1.7.0: หยุดพักไว้ registry (paused_jobs.tsv)
         FavoritesStore.init(filesDir) // v1.9.21: เว็บโปรด (favorites.tsv)
+        DownloadedUrls.init(filesDir) // v1.9.35: ลิงก์ที่เคยโหลด (downloaded_media.tsv)
         FileLog.app("INFO", "app", "VDO Grabber 1.9.33 starting (Android ${Build.VERSION.RELEASE}, ${Build.MODEL})")
         FileLog.event("app_start", mapOf("device" to Build.MODEL, "api" to Build.VERSION.SDK_INT))
         setContentView(R.layout.activity_main)
@@ -828,9 +829,16 @@ class MainActivity : AppCompatActivity() {
         // the user opened the page and found the real m3u8 (2/2 clips in the
         // 2026-11-03 field log). Keep เปิด only; no doomed job.
         val isEmbed = m.kind == "embed"
-        row.findViewById<TextView>(R.id.mDl).visibility = if (isEmbed) View.GONE else View.VISIBLE
+        val dl = row.findViewById<TextView>(R.id.mDl)
+        dl.visibility = if (isEmbed) View.GONE else View.VISIBLE
         if (!isEmbed) {
-            row.findViewById<TextView>(R.id.mDl).setOnClickListener { tryDownload(m.url, m.title) }
+            // v1.9.35: a link that was downloaded before gets a blue chip
+            // that says โหลดอีกครั้ง (same label as the desktop toolbar)
+            if (m.downloaded) {
+                dl.text = getString(R.string.download_again)
+                dl.setBackgroundResource(R.drawable.chip_again)
+            }
+            dl.setOnClickListener { tryDownload(m.url, m.title) }
         }
         row.findViewById<TextView>(R.id.mCopy).setOnClickListener {
             val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -1176,6 +1184,7 @@ class MainActivity : AppCompatActivity() {
         if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) {
             requestPermissions(arrayOf(android.Manifest.permission.WRITE_EXTERNAL_STORAGE), 42)
         }
+        var routed = false
         try {
             // v1.3.4: PAGE urls (player/embed pages, no media extension in the
             // path) go to the yt-dlp engine too - DownloadManager would just
@@ -1185,11 +1194,14 @@ class MainActivity : AppCompatActivity() {
             when (Downloader.routeOf(url)) {
                 Downloader.Route.DIRECT_FILE -> {
                     if (Downloader.enqueue(this, url, title) == Downloader.DUPLICATE_ID) started = false
+                    routed = true
                 }
                 // v1.9.26: hand the page URL along so the service can export
                 // the WebView cookies for that host before calling yt-dlp
-                Downloader.Route.STREAM, Downloader.Route.PAGE ->
+                Downloader.Route.STREAM, Downloader.Route.PAGE -> {
                     StreamDownloadService.start(this, url, title, pageUrl = web.url ?: url)
+                    routed = true
+                }
                 null -> FileLog.app("INFO", "dl", "unusable URL - not downloaded: $url")
             }
             Toast.makeText(
@@ -1201,6 +1213,11 @@ class MainActivity : AppCompatActivity() {
             FileLog.app("ERROR", "dl", "download failed: $e")
             Toast.makeText(this, getString(R.string.download_failed, e.message), Toast.LENGTH_LONG).show()
         }
+        // v1.9.35: remember the link so its row offers โหลดอีกครั้ง next time
+        if (routed && DownloadedUrls.mark(url)) {
+            FileLog.event("media_downloaded", mapOf("url" to url.take(200)))
+        }
+        if (sheetDialog?.isShowing == true) renderSheet()
     }
 
     /**

@@ -25,6 +25,7 @@ h2{font-size:15px;margin:2px 0 10px;color:var(--acc2)}
 button.act{all:unset;cursor:pointer;background:#243354;color:#fff;padding:7px 14px;border-radius:8px;font-weight:600;font-size:13px}
 button.act:hover{background:#33477a}
 button.act.grn{background:var(--grn)}button.act.grn:hover{background:#15803d}
+button.act.again{background:#2563eb}button.act.again:hover{background:#1d4ed8}
 button.act.red{background:var(--red)}button.act.red:hover{background:#dc2626}
 table{width:100%;border-collapse:collapse;font-size:12.5px}
 th{color:var(--faint);text-align:left;font-weight:600;padding:6px 8px;border-bottom:1px solid var(--line)}
@@ -376,7 +377,7 @@ function renderMedia(list){
         </div>
         <div class="url mono">${esc(m.url.slice(0,180))}</div>
         <div class="hint">จาก: ${esc((m.page_title||'').slice(0,60))} — ${esc((m.page_url||'').slice(0,80))} · ตรวจพบโดย ${esc(m.via||'?')}</div>
-        <div style="margin-top:8px"><button class="act grn" style="padding:5px 12px" onclick="quickDownload('${esc(m.url)}')">⬇ ดาวน์โหลด</button></div>
+        <div style="margin-top:8px"><button class="act ${m.downloaded?'again':'grn'}" style="padding:5px 12px" onclick="quickDownload('${esc(m.url)}')">${m.downloaded?'🔁 โหลดอีกครั้ง':'⬇ ดาวน์โหลด'}</button></div>
       </div>
     </div>
   </div>`;}).join('');
@@ -745,6 +746,10 @@ window.__onEvent = function (event, payload) {
   } else if (event === 'media_updated') {
     // background size probe refined an item (size/poster) - patch in place
     state.media = (state.media || []).map(m => m.url === payload.url ? Object.assign({}, m, payload) : m);
+    renderMedia(state.media);
+  } else if (event === 'media_downloaded') {
+    // v1.9.35: this link is downloaded - its button says โหลดอีกครั้ง
+    state.media = (state.media || []).map(m => m.url === payload.url ? Object.assign({}, m, {downloaded:true}) : m);
     renderMedia(state.media);
   } else if (event === 'state_changed') {
     renderDownloads(payload.downloads || []); renderMedia(payload.media || []);

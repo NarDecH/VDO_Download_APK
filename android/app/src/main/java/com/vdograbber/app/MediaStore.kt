@@ -1,6 +1,8 @@
 package com.vdograbber.app
 
-import java.util.concurrent.ConcurrentHashMap
+import java.io.File
+import java.net.URLDecoder
+import java.net.URLEncoder
 
 /**
  * Deduplicated store of videos detected in this session (all tabs/pages).
@@ -16,6 +18,9 @@ object MediaStore {
         val poster: String = "",        // v1.9.19: thumbnail URL for the sheet row
         val byteHint: Long = 0L,        // v1.9.19: observed transfer size (0 = unknown)
     ) {
+        /** v1.9.35: true when this URL already ran through a download. */
+        var downloaded: Boolean = false
+
         override fun toString(): String = label.ifEmpty { kind }
     }
 
@@ -44,8 +49,12 @@ object MediaStore {
         return true
     }
 
+    /** v1.9.35: rows carry the downloaded flag so the button can say
+     *  "โหลดอีกครั้ง" instead of "ดาวน์โหลด" (desktop parity). */
     @Synchronized
-    fun list(): List<Item> = items.values.toList().reversed()
+    fun list(): List<Item> = items.values.toList().reversed().onEach {
+        it.downloaded = DownloadedUrls.contains(it.url)
+    }
 
     @Synchronized
     fun clear() = items.clear()
@@ -105,4 +114,101 @@ object MediaStore {
      * inside each group, so discovery order still decides ties.
      */
     fun ordered(list: List<Item>): List<Item> = list.sortedBy { sortRank(it) }
+}
+
+/**
+ * v1.9.35: URLs that already went through a download job, persisted to
+ * <filesDir>/downloaded_media.tsv. Android twin of the desktop store in
+ * app/main.py (downloaded_media.json): the point is "ever downloaded", so a
+ * link keeps the โหลดอีกครั้ง button after a restart.
+ *
+ * Pure JVM (no android.*) - each line is `url \t timestamp`, both fields
+ * URLEncoder-escaped, so it is unit-testable without the framework.
+ */
+object DownloadedUrls {
+    const val FILE_NAME = "downloaded_media.tsv"
+    const val MAX = 500
+
+    @Volatile private var dir: File? = null
+    private val lock = Any()
+    // one sheet render asks for every row's flag - keep the parsed file in
+    // memory and drop it whenever a write or init changes the file
+    private var cache: List<Pair<String, Long>>? = null
+
+    /** Point the store at its directory (MainActivity onCreate). */
+    fun init(d: File) {
+        synchronized(lock) {
+            dir = d
+            cache = null
+        }
+    }
+
+    private fun file(): File? = dir?.let { File(it, FILE_NAME) }
+
+    /** Remember a URL. True only the first time. */
+    fun mark(url: String): Boolean = synchronized(lock) {
+        val u = url.trim().take(400)
+        if (u.isEmpty()) return false
+        val now = System.currentTimeMillis()
+        val old = read()
+        val known = old.any { it.first == u }
+        val rest = old.filter { it.first != u }
+        write((listOf(u to now) + rest).take(MAX))
+        !known
+    }
+
+    fun contains(url: String): Boolean = synchronized(lock) {
+        val u = url.trim().take(400)
+        u.isNotEmpty() && read().any { it.first == u }
+    }
+
+    fun count(): Int = synchronized(lock) { read().size }
+
+    fun clear() = synchronized(lock) {
+        cache = emptyList()
+        file()?.delete()
+    }
+
+    // ------------------------------------------------- persistence (TSV lines)
+
+    private fun read(): List<Pair<String, Long>> {
+        cache?.let { return it }
+        val f = file() ?: return emptyList()
+        if (!f.exists()) return emptyList()
+        val rows = try {
+            parse(f.readText())
+        } catch (_: Exception) {
+            emptyList()
+        }
+        cache = rows
+        return rows
+    }
+
+    private fun write(rows: List<Pair<String, Long>>) {
+        cache = rows
+        val f = file() ?: return
+        try {
+            f.parentFile?.mkdirs()
+            f.writeText(serialize(rows))
+        } catch (_: Exception) {
+        }
+    }
+
+    fun serialize(rows: List<Pair<String, Long>>): String = rows.joinToString("\n") { r ->
+        listOf(r.first, r.second.toString())
+            .joinToString("\t") { URLEncoder.encode(it, "UTF-8") }
+    }
+
+    fun parse(text: String): List<Pair<String, Long>> = text.lineSequence()
+        .filter { it.isNotBlank() }
+        .mapNotNull { line ->
+            val p = line.split("\t")
+            if (p.size < 2) return@mapNotNull null
+            val ts = p[1].toLongOrNull() ?: return@mapNotNull null
+            dec(p[0]) to ts
+        }
+        .toList()
+
+    private fun dec(s: String): String =
+        try { URLDecoder.decode(s, "UTF-8") } catch (_: Exception) { s }
 }
