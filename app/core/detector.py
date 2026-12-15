@@ -271,27 +271,50 @@ DETECT_JS = r"""
   // v1.9.36: the manifest the player itself fetched. X hides some posts
   // (NSFW / age-gated) from yt-dlp's guest extraction, so the button sends
   // this stream along and Python retries with it when the page URL fails.
+  function mediaIdOf(v) {
+    try {
+      const poster = (v && (v.poster || v.getAttribute('poster'))) || '';
+      const m = poster.match(/\/(?:amplify_video|ext_tw_video)_thumb\/(\d+)\//);
+      return m ? m[1] : '';
+    } catch (e) { return ''; }
+  }
+  // v1.9.37: a post can hold several clips. The poster names the clip's media
+  // id, so the master with that id is the clip that is playing. A resolution
+  // match comes second; otherwise the caller keeps the post URL.
   function playedStream(v) {
     try {
+      const pid = mediaIdOf(v);
       const w = (v && v.videoWidth) || 0, h = (v && v.videoHeight) || 0;
-      let master = '', exact = '', newest = '';
+      let master = '', exact = '', newest = '', pidMaster = '', pidAny = '', exactId = '';
+      const masters = {};
       found.forEach(function (rep) {
         const u = (rep && rep.url) || '';
         if (!/\.m3u8(\?|#|$)/i.test(u)) return;
         newest = u;                       // Map keeps insertion order
-        // master playlist = video + audio; an /avc1/WxH/ URL is video only
-        if (!/\/avc1\/\d+x\d+\//i.test(u)) master = u;
-        if (w && h && u.indexOf('/avc1/' + w + 'x' + h + '/') >= 0) exact = u;
+        const mid = (u.match(/\/(?:amplify_video|ext_tw_video)\/(\d+)\//) || [])[1] || '';
+        const isMaster = !/\/avc1\/\d+x\d+\//i.test(u);
+        if (isMaster) {
+          master = u;                     // master playlist = video + audio
+          if (mid) masters[mid] = u;
+        }
+        if (pid && mid === pid) { if (isMaster) pidMaster = u; else if (!pidAny) pidAny = u; }
+        if (!isMaster && w && h && u.indexOf('/avc1/' + w + 'x' + h + '/') >= 0) {
+          exact = u;
+          if (mid) exactId = mid;
+        }
       });
-      return master || exact || newest;
-    } catch (e) { return ''; }
+      if (pidMaster) return { url: pidMaster, matched: true };
+      if (pidAny) return { url: pidAny, matched: false };
+      if (exact && exactId && masters[exactId]) return { url: masters[exactId], matched: true };
+      return { url: master || exact || newest, matched: false };
+    } catch (e) { return { url: '', matched: false }; }
   }
   function ovKind(u) {
     const m = String(u).match(/\.(m3u8|mpd)(\?|#|$)/i);
     return m ? m[1].toLowerCase() : 'media';
   }
   function pickVideo(doc, win) {
-    let best = null, bestArea = 0;
+    let best = null, bestArea = 0, play = null, playArea = 0;
     try {
       doc.querySelectorAll('video').forEach(function (v) {
         const r = v.getBoundingClientRect();
@@ -303,8 +326,11 @@ DETECT_JS = r"""
         if (hidden) return;
         const area = r.width * r.height;
         if (area > bestArea) { best = v; bestArea = area; }
+        // v1.9.37: stacked players (multi-clip post) share one box - the playing one wins
+        if (!v.paused && area > playArea) { play = v; playArea = area; }
       });
     } catch (e) {}
+    if (play && playArea * 2 >= bestArea) return play;
     return best;
   }
   function positionOverlay(doc, win) {
@@ -315,7 +341,11 @@ DETECT_JS = r"""
     let target = src, kind = '', stream = '';
     if (v && /^blob:/i.test(src) && PAGE_FALLBACK_RE.test(location.href)) {
       const page = pageUrlFor();
-      if (page) { target = page; kind = 'embed'; stream = playedStream(v); }
+      const ps = playedStream(v);
+      // v1.9.37: the clip that is playing wins over the whole post - a post
+      // with several clips must not download its other videos
+      if (ps.matched) { target = ps.url; kind = 'hls'; stream = ps.url; }
+      else if (page) { target = page; kind = 'embed'; stream = ps.url; }
     }
     if (!v || !target || !/^https?:/i.test(target) || M4S_RE.test(target) || TWIMG_SEG_RE.test(target)) {
       btn.style.display = 'none';
