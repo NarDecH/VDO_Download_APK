@@ -144,7 +144,10 @@ def main() -> int:
     new_page = head + START + "\n" + render(entries) + "\n" + END + tail
     latest = entries[0]["ver"]
     new_page = re.sub(r"VDO Grabber v\d+\.\d+\.\d+", "VDO Grabber v" + latest, new_page)
-    if new_page == page:
+    # v1.9.35: compare without line endings - a Windows checkout (autocrlf)
+    # turns the committed LF file into CRLF and the check failed in CI while
+    # the content was identical
+    if new_page.replace("\r\n", "\n") == page.replace("\r\n", "\n"):
         print("up to date: %d releases, latest v%s" % (len(entries), latest))
         return 0
     if check:
