@@ -229,13 +229,15 @@ object Detector {
       function playedStream(v) {
         try {
           const w = (v && v.videoWidth) || 0, h = (v && v.videoHeight) || 0;
-          let exact = '', newest = '';
+          let master = '', exact = '', newest = '';
           seen.forEach(function (u) {
             if (!/\.m3u8(\?|#|${'$'})/i.test(u)) return;
             newest = u;
+            // master playlist = video + audio; an /avc1/WxH/ URL is video only
+            if (!/\/avc1\/\d+x\d+\//i.test(u)) master = u;
             if (w && h && u.indexOf('/avc1/' + w + 'x' + h + '/') >= 0) exact = u;
           });
-          return exact || newest;
+          return master || exact || newest;
         } catch (e) { return ''; }
       }
       function pickVideo(doc, win) {
