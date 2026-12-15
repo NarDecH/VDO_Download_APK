@@ -212,6 +212,32 @@ object Detector {
       // The same button is drawn inside same-origin iframes (embed players),
       // where position:fixed is relative to that frame's own viewport.
       const BTN_ID = '__vg_dl_btn';
+      // v1.9.36: X plays through blob:/MSE, so the <video> has no URL the
+      // downloader can fetch. Fall back to the post URL there - yt-dlp
+      // extracts the clip itself, like it does for an embed page.
+      // Only a single-post page is safe: a feed or profile URL would make the
+      // downloader grab some other clip, so those pages keep the old behaviour.
+      const PAGE_FALLBACK_RE = /^https?:\/\/(?:www\.)?(?:x|twitter)\.com\/(?:[A-Za-z0-9_]+|i)\/status\/\d+/i;
+      function pageUrlFor() {
+        try {
+          return location.href.split('#')[0].replace(/\/(video|photo|analytics)\/\d+\/?$/, '');
+        } catch (e) { return ''; }
+      }
+      // v1.9.36: the manifest the player itself fetched. X hides some posts
+      // (NSFW / age-gated) from yt-dlp's guest extraction, so the button sends
+      // this stream along and the app retries with it when the page URL fails.
+      function playedStream(v) {
+        try {
+          const w = (v && v.videoWidth) || 0, h = (v && v.videoHeight) || 0;
+          let exact = '', newest = '';
+          seen.forEach(function (u) {
+            if (!/\.m3u8(\?|#|${'$'})/i.test(u)) return;
+            newest = u;
+            if (w && h && u.indexOf('/avc1/' + w + 'x' + h + '/') >= 0) exact = u;
+          });
+          return exact || newest;
+        } catch (e) { return ''; }
+      }
       function pickVideo(doc, win) {
         let best = null, bestArea = 0;
         try {
@@ -235,26 +261,36 @@ object Detector {
         if (!btn) return;
         const v = pickVideo(doc, win);
         const src = v ? (v.currentSrc || v.src || '') : '';
-        if (!v || !/^https?:/i.test(src)) {
+        let target = src, kind = '', stream = '';
+        if (v && /^blob:/i.test(src) && PAGE_FALLBACK_RE.test(location.href)) {
+          const page = pageUrlFor();
+          if (page) { target = page; kind = 'embed'; stream = playedStream(v); }
+        }
+        if (!v || !target || !/^https?:/i.test(target)) {
           btn.style.display = 'none';
           btn.__vgUrl = '';
+          btn.__vgKind = '';
+          btn.__vgStream = '';
           return;
         }
         const r = v.getBoundingClientRect();
         const vw = (win && win.innerWidth) || 0;
-        btn.__vgUrl = src;
-        btn.style.left = Math.max(8, Math.min(vw - 150, r.left + 8)) + 'px';
+        btn.__vgUrl = target;
+        btn.__vgKind = kind;
+        btn.__vgStream = stream;
+        btn.style.left = Math.max(8, Math.min(vw - 62, r.left + 8)) + 'px';
         btn.style.top = Math.max(8, r.top + 8) + 'px';
         btn.style.display = 'flex';
       }
       // One bridge call for every frame: the top page owns the interface, so
       // an iframe button reports the iframe video but the top page's URL.
-      window.__vgOverlayTap = function (u, page, title) {
+      window.__vgOverlayTap = function (u, page, title, kind, stream) {
         if (!u) return;
         window.__vgOverlayClick = u;
         try {
           AndroidBridge.downloadOverlay(JSON.stringify({
-            url: u, page: page || location.href, title: title || document.title
+            url: u, page: page || location.href, title: title || document.title,
+            kind: kind || '', fallback_url: stream || ''
           }));
         } catch (err) {}
       };
@@ -264,12 +300,18 @@ object Detector {
         if (!btn) {
           btn = doc.createElement('div');
           btn.id = BTN_ID;
-          btn.textContent = '⬇ ดาวน์โหลด';
+          // v1.9.36: round icon button (was a text pill) - same shape as the
+          // desktop overlay so the two detectors stay twins
+          btn.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none"' +
+            ' stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"' +
+            ' aria-hidden="true"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M4 20h16"/></svg>';
           btn.setAttribute('role', 'button');
+          btn.setAttribute('aria-label', 'ดาวน์โหลดวิดีโอ');
+          btn.title = '⬇ ดาวน์โหลดวิดีโอที่กำลังเล่น';
           btn.style.cssText = 'position:fixed;z-index:2147483647;display:none;' +
-            'align-items:center;padding:8px 14px;border-radius:20px;' +
-            'background:rgba(17,22,41,.88);color:#fff;font:bold 13px/1.2 sans-serif;' +
-            'box-shadow:0 2px 8px rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.25);' +
+            'align-items:center;justify-content:center;width:46px;height:46px;padding:0;border-radius:50%;' +
+            'background:rgba(22,163,74,.92);color:#fff;font:bold 13px/1.2 sans-serif;' +
+            'box-shadow:0 3px 10px rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.35);' +
             'cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent;';
           btn.addEventListener('click', function (e) {
             e.preventDefault();
@@ -278,8 +320,8 @@ object Detector {
             if (!u) return;
             // same-origin frames may reach the top page; a cross-origin frame
             // never gets here (no contentDocument), so the catch is a guard.
-            try { window.top.__vgOverlayTap(u, window.top.location.href, window.top.document.title); }
-            catch (err) { window.__vgOverlayTap(u, location.href, document.title); }
+            try { window.top.__vgOverlayTap(u, window.top.location.href, window.top.document.title, btn.__vgKind || '', btn.__vgStream || ''); }
+            catch (err) { window.__vgOverlayTap(u, location.href, document.title, btn.__vgKind || '', btn.__vgStream || ''); }
           }, true);
           try { doc.body.appendChild(btn); } catch (e) { return; }
         }

@@ -121,9 +121,21 @@ class MainActivity : AppCompatActivity() {
                 val o = org.json.JSONObject(json)
                 val url = o.optString("url")
                 if (url.isEmpty()) return
-                FileLog.event("overlay_download_tap", mapOf("url" to url.take(200)))
-                FileLog.app("INFO", "dl", "overlay download tapped: $url")
-                runOnUiThread { tryDownload(url, o.optString("title")) }
+                // v1.9.36: X posts play through blob:/MSE, so the detector
+                // sends the post URL plus the manifest the player fetched.
+                // The engine cannot extract such a post as a guest
+                // ("No video could be found in this tweet"), so download the
+                // played stream directly instead - desktop retries the same
+                // stream when its page-URL attempt fails.
+                val fallback = o.optString("fallback_url")
+                val pageUrl = o.optString("page")
+                val target = if (fallback.isNotEmpty()) fallback else url
+                FileLog.event("overlay_download_tap", mapOf(
+                    "url" to target.take(200), "page" to pageUrl.take(200),
+                    "fallback" to fallback.isNotEmpty(),
+                ))
+                FileLog.app("INFO", "dl", "overlay download tapped: $target")
+                runOnUiThread { tryDownload(target, o.optString("title")) }
             } catch (t: Throwable) {
                 FileLog.app("ERROR", "detect", "downloadOverlay failed: $t")
                 FileLog.event("bridge_error", mapOf("error" to t.toString().take(300)))

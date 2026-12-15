@@ -257,6 +257,33 @@ DETECT_JS = r"""
   // blob:/MSE player has no URL the engine can reach. Same-origin iframes get
   // their own button (position:fixed is relative to the frame's viewport).
   const BTN_ID = '__vg_dl_btn';
+  // v1.9.36: X plays through blob:/MSE, so the <video> has no URL the engine
+  // can fetch. Fall back to the post URL there - yt-dlp extracts the clip
+  // itself, the same way it does for an embed page.
+  // Only a single-post page is safe: a feed or profile URL would make the
+  // engine grab some other clip, so those pages keep the old behaviour.
+  const PAGE_FALLBACK_RE = /^https?:\/\/(?:www\.)?(?:x|twitter)\.com\/(?:[A-Za-z0-9_]+|i)\/status\/\d+/i;
+  function pageUrlFor() {
+    try {
+      return location.href.split('#')[0].replace(/\/(video|photo|analytics)\/\d+\/?$/, '');
+    } catch (e) { return ''; }
+  }
+  // v1.9.36: the manifest the player itself fetched. X hides some posts
+  // (NSFW / age-gated) from yt-dlp's guest extraction, so the button sends
+  // this stream along and Python retries with it when the page URL fails.
+  function playedStream(v) {
+    try {
+      const w = (v && v.videoWidth) || 0, h = (v && v.videoHeight) || 0;
+      let exact = '', newest = '';
+      found.forEach(function (rep) {
+        const u = (rep && rep.url) || '';
+        if (!/\.m3u8(\?|#|$)/i.test(u)) return;
+        newest = u;                       // Map keeps insertion order
+        if (w && h && u.indexOf('/avc1/' + w + 'x' + h + '/') >= 0) exact = u;
+      });
+      return exact || newest;
+    } catch (e) { return ''; }
+  }
   function ovKind(u) {
     const m = String(u).match(/\.(m3u8|mpd)(\?|#|$)/i);
     return m ? m[1].toLowerCase() : 'media';
@@ -283,28 +310,38 @@ DETECT_JS = r"""
     if (!btn) return;
     const v = pickVideo(doc, win);
     const src = v ? (v.currentSrc || v.src || '') : '';
-    if (!v || !/^https?:/i.test(src) || M4S_RE.test(src) || TWIMG_SEG_RE.test(src)) {
+    let target = src, kind = '', stream = '';
+    if (v && /^blob:/i.test(src) && PAGE_FALLBACK_RE.test(location.href)) {
+      const page = pageUrlFor();
+      if (page) { target = page; kind = 'embed'; stream = playedStream(v); }
+    }
+    if (!v || !target || !/^https?:/i.test(target) || M4S_RE.test(target) || TWIMG_SEG_RE.test(target)) {
       btn.style.display = 'none';
       btn.__vgUrl = '';
+      btn.__vgKind = '';
+      btn.__vgStream = '';
       return;
     }
     const r = v.getBoundingClientRect();
     const vw = (win && win.innerWidth) || 0;
-    btn.__vgUrl = src;
-    btn.style.left = Math.max(8, Math.min(vw - 150, r.left + 8)) + 'px';
+    btn.__vgUrl = target;
+    btn.__vgKind = kind;
+    btn.__vgStream = stream;
+    btn.style.left = Math.max(8, Math.min(vw - 62, r.left + 8)) + 'px';
     // 52px clears the injected toolbar (44px) when the player sits at the top
     btn.style.top = Math.max(52, r.top + 8) + 'px';
     btn.style.display = 'flex';
   }
   // one bridge call for every frame; the top page owns the pywebview api
-  window.__vgOverlayTap = function (u, page, title) {
+  window.__vgOverlayTap = function (u, page, title, kind, stream) {
     if (!u) return;
     window.__vgOverlayClick = u;
     const api = window.pywebview && window.pywebview.api;
     if (!api || !api.download_start) return;
     try {
-      api.download_start({ url: u, kind: ovKind(u), page_url: page || location.href,
-        referrer: '', title: title || document.title, page_title: document.title });
+      api.download_start({ url: u, kind: kind || ovKind(u), page_url: page || location.href,
+        referrer: '', title: title || document.title, page_title: document.title,
+        fallback_url: stream || '' });
     } catch (e) {}
   };
   function ovInstall(doc, win) {
@@ -313,20 +350,26 @@ DETECT_JS = r"""
     if (!btn) {
       btn = doc.createElement('div');
       btn.id = BTN_ID;
-      btn.textContent = '⬇ ดาวน์โหลด';
+      // v1.9.36: round icon button (was a text pill) - one tap target that sits
+      // on the playing video and hides as little of the picture as possible
+      btn.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none"' +
+        ' stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"' +
+        ' aria-hidden="true"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M4 20h16"/></svg>';
       btn.setAttribute('role', 'button');
+      btn.setAttribute('aria-label', 'ดาวน์โหลดวิดีโอ');
+      btn.title = '⬇ ดาวน์โหลดวิดีโอที่กำลังเล่น';
       btn.style.cssText = 'position:fixed;z-index:2147483647;display:none;' +
-        'align-items:center;padding:8px 14px;border-radius:20px;' +
-        'background:rgba(17,22,41,.88);color:#fff;font:bold 13px/1.2 sans-serif;' +
-        'box-shadow:0 2px 8px rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.25);' +
-        'cursor:pointer;user-select:none;';
+        'align-items:center;justify-content:center;width:46px;height:46px;padding:0;border-radius:50%;' +
+        'background:rgba(22,163,74,.92);color:#fff;font:bold 13px/1.2 sans-serif;' +
+        'box-shadow:0 3px 10px rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.35);' +
+        'cursor:pointer;user-select:none;transition:transform .15s,background .15s;';
       btn.addEventListener('click', function (e) {
         e.preventDefault();
         e.stopPropagation();
         const u = btn.__vgUrl || '';
         if (!u) return;
-        try { window.top.__vgOverlayTap(u, window.top.location.href, window.top.document.title); }
-        catch (err) { window.__vgOverlayTap(u, location.href, document.title); }
+        try { window.top.__vgOverlayTap(u, window.top.location.href, window.top.document.title, btn.__vgKind || '', btn.__vgStream || ''); }
+        catch (err) { window.__vgOverlayTap(u, location.href, document.title, btn.__vgKind || '', btn.__vgStream || ''); }
       }, true);
       try { doc.body.appendChild(btn); } catch (e) { return; }
     }
@@ -718,7 +761,8 @@ def check_pair_sync() -> dict:
 
     # v1.9.31: the floating download button must exist on both sides too
     markers = ["scanIframes", "EMBED_RE", "MEDIA_RE", "contentDocument",
-               "__vg_dl_btn", "ovInstall", "__vgOverlayTap", "AUDIO_ONLY_RE",
+               "__vg_dl_btn", "ovInstall", "__vgOverlayTap", "PAGE_FALLBACK_RE",
+               "playedStream", "fallback_url", "__vgKind", "AUDIO_ONLY_RE",
                "TWIMG_RE", "TWIMG_SEG_RE", "M4S_RE", "isMediaUrl"]
     dm = {m: (m in DETECT_JS) for m in markers}
     am = {m: (m in ANDROID_INJECT_JS) for m in markers}

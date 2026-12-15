@@ -320,7 +320,7 @@ class Job:
 
     def __init__(self, url: str, title: str = "", kind: str = "media", format_id: str = "",
                  page_url: str = "", referrer: str = "", out_dir: str = "", ext: str = "",
-                 title_base: str = "", page_title: str = ""):
+                 title_base: str = "", page_title: str = "", fallback_url: str = ""):
         self.id = uuid.uuid4().hex[:12]
         self.url = url
         self.title = title or ""
@@ -333,6 +333,9 @@ class Job:
         self.title_base = title_base or ""  # filename stem decided up-front
         self.stem = ""                 # v1.9.28: deduped stem reserved at run time
         self.page_title = page_title or ""
+        # v1.9.36: stream the page played (sent by the overlay button). Used
+        # when a post page hides its video from yt-dlp's guest extraction.
+        self.fallback_url = fallback_url or ""
         self.cookie_source = ""        # "file" | "browser" | "" - set when the job starts
         self.login_required = False    # v1.9.26: engine asked for an account
         self.status = "queued"        # queued running merging done error canceled paused
@@ -424,6 +427,15 @@ class DownloadManager:
             url, str(kw.get("kind") or "media"), str(kw.get("ext") or ""),
             str(kw.get("title") or ""), str(kw.get("title_base") or ""))
         job = Job(url, out_dir=kw.pop("out_dir", "") or self.settings.get("download_dir"), **kw)
+        # v1.9.36: one tap must not queue two engine runs for the same URL -
+        # two yt-dlp processes writing the same .part names fail each other
+        # (field log: [WinError 32] ... .part-Frag2, then Errno 2).
+        with self._lock:
+            for other in self.jobs.values():
+                if other.url == url and other.status in ("queued", "running", "merging", "fallback"):
+                    self.log.log("download already active #%s: %s" % (other.id, url[:120]),
+                                 event="download_dedupe", id=other.id, url=url)
+                    return other
         # v1.9.11 probe-first re-route: remember the page the user actually
         # clicked so the existing fallback repair can bring it back
         if not job.page_url and job.url != job.page_url:
@@ -660,6 +672,64 @@ class DownloadManager:
             if stem:
                 self._reserved_stems.add(_stem_key(job.out_dir, stem))
         return stem
+
+    @staticmethod
+    def _newest_media_with_prefix(directory: str, stem: str, since: float) -> str:
+        """Newest finished media file whose name starts with `stem`.
+
+        v1.9.36: a stream that comes as separate video+audio reports the
+        audio part's path (`.faudio-128000-Audio.mp4`) in yt-dlp's last
+        Destination line, so the job ended up pointing at a file that no
+        longer exists even though the merged mp4 was on disk. Ignore .part /
+        .ytdl leftovers and files older than the job.
+        """
+        try:
+            names = os.listdir(directory or ".")
+        except OSError:
+            return ""
+        cands = []
+        for name in names:
+            if not name.startswith(stem) or ".part" in name:
+                continue
+            if name.endswith((".ytdl", ".html", ".temp")) or not MEDIA_EXT_RE.search(name):
+                continue
+            path = os.path.join(directory, name)
+            try:
+                if os.path.getmtime(path) >= since - 5:
+                    cands.append(path)
+            except OSError:
+                pass
+        if not cands:
+            return ""
+        return max(cands, key=os.path.getmtime)
+
+    @staticmethod
+    def _newest_media_since(directory: str, since: float) -> str:
+        """Newest finished media file written at or after `since`.
+
+        Last resort of _guess_output_file: yt-dlp's final Destination line can
+        name a side file (the audio part of a merged stream) that it already
+        moved away, while the real clip sits in the same folder.
+        """
+        try:
+            names = os.listdir(directory or ".")
+        except OSError:
+            return ""
+        cands = []
+        for name in names:
+            if ".part" in name or name.endswith((".ytdl", ".html", ".temp")):
+                continue
+            if not MEDIA_EXT_RE.search(name):
+                continue
+            path = os.path.join(directory, name)
+            try:
+                if os.path.getmtime(path) >= since:
+                    cands.append(path)
+            except OSError:
+                pass
+        if not cands:
+            return ""
+        return max(cands, key=os.path.getmtime)
 
     @staticmethod
     def _newest_match(directory: str, stem: str) -> str:
@@ -912,6 +982,23 @@ class DownloadManager:
             # stream / embed and retry once with the candidate we find.
             retriable = allow_fallback and (
                 "Unsupported URL" in job.error or "Postprocessing:" in job.error)
+            # v1.9.36: X hides NSFW / age-gated posts from guest extraction
+            # ("No video could be found in this tweet"). The overlay button
+            # sent the manifest the player itself played - retry once with it.
+            if (job.status == "error" and job.fallback_url and job.fallback_url != job.url
+                    and ("No video could be found" in job.error
+                         or is_login_required(job.error))):
+                cand2 = job.fallback_url
+                self.log.log("no video on the page #%s -> retrying with the played stream %s"
+                             % (job.id, cand2[:120]), event="download_fallback", id=job.id,
+                             from_url=job.url, to_url=cand2)
+                job.url = cand2
+                job.fallback_url = ""
+                job.kind = "hls" if ".m3u8" in cand2.lower() else job.kind
+                job.status = "queued"
+                job.error = ""
+                self.push_ui("download_update", job.public())
+                return self._execute(job, allow_fallback=False)
             if retriable:
                 cand = self._page_fallback(job)
                 if cand and cand != job.url:
@@ -1112,6 +1199,18 @@ class DownloadManager:
             hit = self._newest_match(job.out_dir, stem)
             if hit:
                 return hit
+            hit = self._newest_media_with_prefix(job.out_dir, stem, job.created)
+            if hit:
+                self.log.log("download path repaired #%s -> %s" % (job.id, os.path.basename(hit)),
+                             event="download_path_repaired", id=job.id, url=job.url)
+                return hit
+        # 1c) v1.9.36: no known stem (the legacy template names the file after
+        # the media id) - accept the newest finished media file this job wrote
+        hit = self._newest_media_since(job.out_dir, job.created)
+        if hit and os.path.basename(hit) != os.path.basename(job.filepath or ""):
+            self.log.log("download path repaired #%s -> %s" % (job.id, os.path.basename(hit)),
+                         event="download_path_repaired", id=job.id, url=job.url)
+            return hit
         # 2) ask yt-dlp what it would have written
         try:
             out = subprocess.run([self.engines.ytdlp_path or "yt-dlp", "--no-playlist", "--print", "filename",

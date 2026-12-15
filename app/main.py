@@ -423,6 +423,9 @@ class Api:
             page_url=str(spec.get("page_url") or ""),
             referrer=str(spec.get("referrer") or ""),
             page_title=str(spec.get("page_title") or ""),
+            # v1.9.36: the stream the page played, for posts yt-dlp cannot
+            # extract as a guest (X NSFW / age-gated)
+            fallback_url=str(spec.get("fallback_url") or ""),
         )
         _APP.push_control("download_update", job.public())
         # v1.9.35: mark the link so its row (page panel + Control Center)

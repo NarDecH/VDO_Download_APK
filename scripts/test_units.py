@@ -659,8 +659,11 @@ def test_detector_overlay_button() -> bool:
     assert "contentDocument" in js, "overlay reaches same-origin iframes"
     assert "download_start" in js, "desktop button calls the pywebview api"
     assert "AndroidBridge" not in js, "desktop must not call the Android bridge"
-    # blob:/MSE sources get no button - the engine cannot fetch them
-    assert "/^https?:/i.test(src)" in js, "overlay only shows for http(s) sources"
+    # v1.9.36: a bare blob:/MSE source gets no button (the engine cannot
+    # fetch it), but on x.com/twitter.com the post URL is handed to yt-dlp
+    assert "/^https?:/i.test(target)" in js, "overlay only shows for usable targets"
+    assert "PAGE_FALLBACK_RE" in js and "pageUrlFor" in js, "X post URL fallback"
+    assert "kind: kind || ovKind(u)" in js, "fallback download reports kind embed"
     # the toolbar is 44px tall; the button must not sit under it
     assert "Math.max(52, r.top + 8)" in js, "desktop overlay clears the toolbar"
 
@@ -668,6 +671,7 @@ def test_detector_overlay_button() -> bool:
     assert "__vg_dl_btn" in android and "ovInstall" in android, \
         "Android detector draws the overlay button"
     assert "AndroidBridge.downloadOverlay" in android, "Android button hits the bridge"
+    assert "PAGE_FALLBACK_RE" in android, "Android button has the X post URL fallback"
     assert "pywebview" not in android, "Android must not call the desktop api"
     return True
 
@@ -1533,6 +1537,53 @@ def test_probe_json_and_blob_guard() -> bool:
     return True
 
 
+def test_download_stream_fallback_and_dedupe() -> bool:
+    """v1.9.36: X plays through blob:/MSE, so the overlay sends the played
+    manifest along. A job must keep that URL, and one tap must not queue a
+    second engine run for the same URL (two yt-dlp runs fight over .part)."""
+    from core.downloader import DownloadManager, Job
+
+    with tempfile.TemporaryDirectory() as d:
+        # the merged file lives under the job stem, while yt-dlp's last
+        # Destination line pointed at the audio part
+        stem = "9g0i0aeWEKvUiwvR [9g0i0aeWEKvUiwvR]"
+        old = os.path.join(d, stem + " old.mp4")
+        with open(old, "wb") as fh:
+            fh.write(b"o")
+        time.sleep(0.02)
+        merged = os.path.join(d, stem + ".mp4")
+        with open(merged, "wb") as fh:
+            fh.write(b"x" * 64)
+        with open(os.path.join(d, stem + ".fhls-128000-Audio.mp4.part"), "wb") as fh:
+            fh.write(b"p")
+        with open(os.path.join(d, stem + ".mp4.ytdl"), "wb") as fh:
+            fh.write(b"y")
+        # no media file matches yet -> the strict helpers stay empty
+        assert DownloadManager._newest_media_with_prefix(d, "No Such Stem", 0) == ""
+        assert DownloadManager._newest_media_with_prefix(d, stem, 0) == merged
+
+        # a job created AFTER a stale file must not take that stale file
+        assert DownloadManager._newest_media_with_prefix(d, stem, time.time() + 60) == ""
+
+    class _Settings:
+        def get(self, k, d=None):
+            return d
+    class _Log:
+        def log(self, *a, **k): pass
+        def exception(self, *a, **k): pass
+
+    mgr = DownloadManager(_Settings(), object(), _Log())
+    running = Job("https://x.com/a/status/1", kind="embed",
+                  fallback_url="https://video.twimg.com/x/pl/y.m3u8")
+    assert running.fallback_url.endswith("y.m3u8"), "job keeps the played stream"
+    running.status = "running"
+    mgr.jobs[running.id] = running
+    again = mgr.start("https://x.com/a/status/1", kind="embed")
+    assert again.id == running.id, "one tap must reuse the active job"
+    assert len(mgr.jobs) == 1, "no duplicate job for the same URL"
+    return True
+
+
 def test_download_path_skeleton_match() -> bool:
     """v1.9.26: yt-dlp drops non-ASCII glyphs from its Destination line, so a
     finished download must still be found by the printable-ASCII skeleton."""
@@ -1771,6 +1822,7 @@ def main() -> int:
         "probe_json_blob_guard": test_probe_json_and_blob_guard,
         "title_base_policy": test_title_base_policy,
         "out_template_and_newest_match": test_out_template_and_newest_match,
+        "download_stream_fallback_and_dedupe": test_download_stream_fallback_and_dedupe,
         "exclusion_matcher": test_exclusion_matcher,
         "exclusion_transfer": test_exclusion_transfer,
         "pair_sync_guard": test_pair_sync_guard,
