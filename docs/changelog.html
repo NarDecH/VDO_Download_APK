@@ -63,372 +63,929 @@ a{color:#7fb3ff}
 <div class="latest-banner loading" id="latestBanner" style="display:none">…</div>
 
 <div class="timeline">
-<div class="dot" style="top:32px"></div>
+<!-- timeline:start -->
 <div class="release">
   <div class="vhead">
-    <span class="vtag">v1.2.2</span>
+    <span class="vtag">v1.9.34</span>
     <span class="vtag-latest">LATEST</span>
-    <span class="vdate">1 ตุลาคม 2026</span>
+    <span class="vdate">14 ธันวาคม 2026</span>
     <span style="flex:1"></span>
     <a class="vtag" style="background:var(--grn);font-size:13px;text-decoration:none" href="index.html">⬇ ดาวน์โหลด</a>
   </div>
-
-  <h3>ส่วนขยาย Chrome v1.1.8 <span class="en">Extension</span></h3>
+  <h3>การเปลี่ยนแปลง <span class="en">Changes</span></h3>
   <ul>
-    <li><b>แก้บั๊ก "iframe ดาวน์โหลดผิดไฟล์"</b> (เช่น แผงโชว์ iframe player ของ merrylion2.com แต่ได้ไฟล์อื่น) —
-        ตัด fallback "หยิบสื่อใดก็ได้ในแท็บ" ทิ้ง ยอมรับเฉพาะสื่อที่หน้า player นั้นโหลดจริง
-        (webRequest จำต้นทาง document ของทุก request) หรือ URL ตรงเป๊ะ — โฆษณา/คลิปอื่นไม่หลุดมาอีก</li>
-    <li><b>สแกน HTML ของหน้า player เองใน service worker</b> — เลียนแบบ fallback ของแอปเดสก์ท็อป:
-        fetch หน้า player มาหา URL สื่อ (รวมแบบซ่อนใน <code>atob("...")</code> base64 ของ player ที่ obfuscate)
-        แล้วดาวน์โหลดจากลิงก์นั้นทันที แม้ไม่ได้เปิดหน้าทิ้งไว้</li>
-    <li>E2E ขยายเป็น 56 เช็ค — หน้าที่มีทั้งคลิปหลอก + iframe player ต้องได้คลิปของ player,
-        player แบบ atob และ player ที่สร้าง &lt;video&gt; ด้วย JS ผ่านครบ</li>
-  </ul>
-
-  <h3>ส่วนขยาย Chrome v1.1.6–1.1.7 <span class="en">Extension</span></h3>
-  <ul>
-    <li><b>แก้ปุ่มดาวน์โหลดของ iframe embed ที่ได้ไฟล์ HTML</b> — resolve หาไฟล์วิดีโอที่หน้า player เล่นอยู่จริง,
-        หน้า player ที่ไม่มีสื่อถูกปฏิเสธพร้อมคำแนะนำ + safety net ลบไฟล์ HTML ปลอมทิ้ง</li>
-    <li><b>☁️ ซิงค์รายการเว็บที่ยกเว้นผ่าน GitHub Gist</b> — ใส่ GitHub token (สิทธิ์ gist) ครั้งเดียว
-        แล้วอัปโหลด/ดาวน์โหลดรายการยกเว้นเดียวกันทุกเครื่อง ทั้งส่วนขยายและแอปเดสก์ท็อป
-        (token เก็บในเครื่องเท่านั้น ไม่ถูกเขียนลง log)</li>
-  </ul>
-
-  <h3>เดสก์ท็อป <span class="en">Desktop</span></h3>
-  <ul>
-    <li><b>☁️ ซิงค์รายการเว็บที่ยกเว้นผ่าน GitHub Gist</b> — ปุ่มอัปโหลด/ดาวน์โหลดในการ์ดยกเว้นเว็บไซต์
-        ใช้ secret gist เดียวกับส่วนขยาย พร้อม redact token ใน events.jsonl อัตโนมัติ</li>
+    <li>ลิงก์ที่เคยโหลดแล้วขึ้นปุ่มสีน้ำเงิน "โหลดอีกครั้ง" ทั้งเดสก์ท็อปและ Android โดยจำ URL ที่เคยโหลดไว้ 500 รายการ (downloaded_media.json / downloaded_media.tsv)</li>
+    <li>ปุ่มในรายการวิดีโอของหน้าเว็บและชีต Android เปลี่ยนสีและข้อความทันทีหลังกดโหลด และคงอยู่หลังรีเฟรชหรือเปิดโปรแกรมใหม่</li>
+    <li>แก้ปุ่มเฟืองเปิด Control Center: ปิดหน้าต่างด้วย X แล้วกดเปิดใหม่ได้ทันที (เดิมปุ่มเหมือนตายจนต้องปิดแอปทั้งตัว) พร้อม event control_closed / control_recreated / control_show_failed</li>
   </ul>
 </div>
-<div class="dot" style="top:150px"></div>
+<div class="release">
+  <div class="vhead">
+    <span class="vtag">v1.9.33</span>
+    <span class="vdate">14 ธันวาคม 2026</span>
+  </div>
+  <h3>การเปลี่ยนแปลง <span class="en">Changes</span></h3>
+  <ul>
+    <li>หน้าตั้งค่ามีปุ่มล้างข้อมูลล็อกอินที่บันทึกไว้ (คุกกี้ + localStorage) ใช้เมื่อเครื่องมีคนอื่นใช้ร่วมกัน: เดสก์ท็อปล้างคุกกี้ทันทีและลบโปรไฟล์เว็บทั้งโฟลเดอร์ตอนเปิดโปรแกรมครั้งถัดไป เพราะ WebView2 ล็อกไฟล์ระหว่างเปิดอยู่</li>
+    <li>Android มีปุ่มเฟืองในแถบเครื่องมือ เปิดหน้าตั้งค่า แล้วล้างคุกกี้และ WebStorage ทั้งหมดพร้อมโหลดหน้าใหม่</li>
+    <li>เพิ่ม event browser_data_clear และ browser_data_cleared พร้อม unit test browser_profile_clear ที่ตรวจว่าธงล้างทำงานครั้งเดียวและลบไฟล์ครบ</li>
+  </ul>
+</div>
+<div class="release">
+  <div class="vhead">
+    <span class="vtag">v1.9.32</span>
+    <span class="vdate">10 ธันวาคม 2026</span>
+  </div>
+  <h3>การเปลี่ยนแปลง <span class="en">Changes</span></h3>
+  <ul>
+    <li>จำล็อกอินข้ามการเปิดโปรแกรมใหม่: หน้าต่างเดสก์ท็อปเก็บโปรไฟล์ Edge ไว้ที่ %APPDATA%\VDOGrabber\webview แทนโฟลเดอร์ชั่วคราว คุกกี้และ localStorage จึงไม่หายเมื่อปิดแอป (เดิม pywebview เป็น private mode จึงต้องล็อกอินใหม่ทุกครั้ง)</li>
+    <li>Android เขียนคุกกี้ลงดิสก์เมื่อ activity หยุด (CookieManager.flush) พร้อม event cookie_flush_error เมื่อเขียนไม่สำเร็จ และยังไม่มีโค้ดใดลบคุกกี้ของผู้ใช้</li>
+    <li>selftest ยังรันแบบ private จึงไม่แตะล็อกอินจริง และเพิ่ม unit test browser_profile_persists กันการตั้งค่ากลับเป็น private</li>
+  </ul>
+</div>
+<div class="release">
+  <div class="vhead">
+    <span class="vtag">v1.9.31</span>
+    <span class="vdate">10 ธันวาคม 2026</span>
+  </div>
+  <h3>การเปลี่ยนแปลง <span class="en">Changes</span></h3>
+  <ul>
+    <li>ตรวจความสมบูรณ์ของไฟล์เข้มขึ้น: ไฟล์เล็กกว่า 4 KB หรือไฟล์ที่ ffprobe อ่านได้ความยาว 0 วินาที ถือว่าล้มเหลวและจะพยายามซ่อมก่อนรายงานผล (เคส log 10 ธ.ค.: ลิงก์เสียง X ได้ 781 ไบต์แต่ถูกนับว่า done)</li>
+    <li>ไม่แสดงลิงก์เสียงอย่างเดียวในรายการแล้วทั้ง desktop และ Android โดยตัด /aud/ /mp4a/ /audio/ และไฟล์ .m4a .mp3 .aac .ogg .opus .wav พร้อมกรอง request ขาเข้าใน shouldInterceptRequest</li>
+    <li>เพิ่มเทสต์ detector_skips_audio_only, MediaCheckTest (TOO_SMALL / NO_DURATION) และ Downloader.isAudioOnly</li>
+  </ul>
+</div>
+<div class="release">
+  <div class="vhead">
+    <span class="vtag">v1.9.30</span>
+    <span class="vdate">10 ธันวาคม 2026</span>
+  </div>
+  <h3>การเปลี่ยนแปลง <span class="en">Changes</span></h3>
+  <ul>
+    <li>เพิ่มปุ่มดาวน์โหลดลอยบนวิดีโอที่ตรวจพบ ทั้ง Android และ Desktop: กดแล้วดาวน์โหลดลิงก์จริงของวิดีโอทันที และไม่แสดงปุ่มเมื่อต้นทางเป็น blob:/MSE ที่เอนจินเข้าถึงไม่ได้</li>
+    <li>ปุ่มลอยทำงานกับวิดีโอใน same-origin iframe ด้วย: ปุ่มในกรอบส่ง URL ของวิดีโอในกรอบ แต่ใช้หน้าเว็บหลักเป็น page_url</li>
+    <li>ฝั่ง Desktop วางปุ่มที่ 52px เพื่อไม่ทับ toolbar</li>
+    <li>Android: targetSdk 36, edge-to-edge พร้อม inset ของแป้นพิมพ์ และปุ่ม back ผ่าน OnBackPressedDispatcher</li>
+    <li>ตรวจและซ่อมไฟล์วิดีโออัตโนมัติหลังดาวน์โหลดด้วย ffmpeg remux ทั้งสองแพลตฟอร์ม พร้อม event download_repaired และปุ่ม 🩺 ตรวจสอบ/ซ่อมในรายการ</li>
+    <li>เพิ่มเทสต์ DetectorOverlayE2E (ปุ่มลอยในหน้าเดียวและใน iframe) และ detector_overlay_button ที่บังคับให้ตัวตรวจจับสองฝั่งมี marker ตรงกัน</li>
+  </ul>
+</div>
+<div class="release">
+  <div class="vhead">
+    <span class="vtag">v1.9.29</span>
+    <span class="vdate">23 พฤศจิกายน 2026</span>
+  </div>
+  <h3>การเปลี่ยนแปลง <span class="en">Changes</span></h3>
+  <ul>
+    <li>อัปเกรด Android toolchain เป็น AGP 9.5.1 + Gradle 9.6.0 (Kotlin 2.4.21) พร้อม flag การย้าย AGP 9 ครบชุด — ตรวจ JVM unit test และ assembleDebug ด้วย toolchain ใหม่ในเครื่องผ่าน (APK ครบ 4 ABI) ก่อนปล่อย</li>
+    <li>CI Android: คืน TCG ให้ emulator บน runner ที่ไม่มี KVM (ANDROID_I_WANT_MY_TCG=yes) หลัง emulator 37.3.10 ปฏิเสธ -accel off ทำให้ E2E ล้มทุก attempt</li>
+    <li>ไม่มีการเปลี่ยนแปลงพฤติกรรมในแอป — รุ่นนี้เป็นงานบำรุงรักษา build/CI ล้วน</li>
+  </ul>
+</div>
+<div class="release">
+  <div class="vhead">
+    <span class="vtag">v1.9.28</span>
+    <span class="vdate">19 พฤศจิกายน 2026</span>
+  </div>
+  <h3>การเปลี่ยนแปลง <span class="en">Changes</span></h3>
+  <ul>
+    <li>ตรวจความสมบูรณ์ของไฟล์วิดีโอหลังดาวน์โหลด: desktop ใช้ ffprobe และ Android ใช้ MediaMetadataRetriever พร้อม event download_verify / download_verify_failed — fail เฉพาะ ffprobe exit ไม่ใช่ 0 หรือไม่พบสตรีมวิดีโอ/เสียง</li>
+    <li>กันชื่อไฟล์ซ้ำอัตโนมัติ: ถ้ามีไฟล์ชื่อเดิมอยู่แล้วจะเติมเลขเป็น "ชื่อ (2).mp4", "ชื่อ (3).mp4" ทั้ง desktop และ Android (รวมโฟลเดอร์ Downloads/VDOGrabber) และคงชื่อเดิมไว้เมื่อ pause/resume</li>
+    <li>แก้ crash ตอนกดปุ่ม "รูปแบบ/คุณภาพ" กับลิงก์ blob: (probe คืน null) พร้อมเพิ่ม event probe_start/probe_done/probe_error ใน analyzer</li>
+    <li>selftest สร้างคลิปวิดีโอจริงด้วย ffmpeg เพื่อทดสอบการตรวจไฟล์ปลายทางแบบ end-to-end</li>
+  </ul>
+</div>
+<div class="release">
+  <div class="vhead">
+    <span class="vtag">v1.9.27</span>
+    <span class="vdate">17 พฤศจิกายน 2026</span>
+  </div>
+  <h3>การเปลี่ยนแปลง <span class="en">Changes</span></h3>
+  <ul>
+    <li>analyze_events: แยก "ต้องล็อกอิน" ว่าเกิดจากยังไม่ได้ตั้ง cookie หรือ cookie หมดอายุ/บัญชีไม่มีสิทธิ์ พร้อมบอกวิธีแก้ที่ตรงสาเหตุ</li>
+    <li>analyze_events: อ่าน cookie_source (desktop) และ cookie (Android) ต่อรายการ + สรุปจำนวน cookie_source ในรายงาน</li>
+    <li>analyze_events: เพิ่ม event download_login_required/cookie_source ในตาราง event และรายการ problem events</li>
+    <li>test: เพิ่ม unit test analyze_events_login_cookie (รวม 46 tests)</li>
+  </ul>
+</div>
+<div class="release">
+  <div class="vhead">
+    <span class="vtag">v1.9.26</span>
+    <span class="vdate">16 พฤศจิกายน 2026</span>
+  </div>
+  <h3>การเปลี่ยนแปลง <span class="en">Changes</span></h3>
+  <ul>
+    <li>รองรับ cookie สำหรับเว็บที่ต้องล็อกอิน (X/Twitter, Instagram, เนื้อหาสมาชิก): เดสก์ท็อปเลือกไฟล์ cookies.txt หรือให้ yt-dlp อ่านจากเบราว์เซอร์, Android แนบ cookie ของ WebView อัตโนมัติ พร้อม event cookie_source / download_login_required และคำแนะนำในแอป</li>
+    <li>แก้การตรวจหาไฟล์ที่ดาวน์โหลดเสร็จเมื่อชื่อไฟล์มีอิโมจิ (event download_path_repaired) และลบไฟล์ cookie ชั่วคราวบน Android เมื่อจบงาน</li>
+    <li>เพิ่มหัวข้อวิธี export cookies.txt ใน docs/readme</li>
+  </ul>
+</div>
+<div class="release">
+  <div class="vhead">
+    <span class="vtag">v1.9.25</span>
+    <span class="vdate">13 พฤศจิกายน 2026</span>
+  </div>
+  <h3>การเปลี่ยนแปลง <span class="en">Changes</span></h3>
+  <ul>
+    <li>scripts/release.py รับ --notes-file (บรรทัดละ bullet) กันข้อความ changelog หายเพราะ shell quoting</li>
+    <li>เพิ่ม unit test บังคับ version resource ของ exe ให้ตรง APP_VERSION และบันทึกกรณี 1.9.17–1.9.23 ใน docs/research.md</li>
+  </ul>
+</div>
+<div class="release">
+  <div class="vhead">
+    <span class="vtag">v1.9.24</span>
+    <span class="vdate">11 พฤศจิกายน 2026</span>
+  </div>
+  <h3>การเปลี่ยนแปลง <span class="en">Changes</span></h3>
+  <ul>
+    <li>อัปเดต Kotlin เป็น 2.4.21 และย้ายการตั้งค่า jvmTarget ไปใช้ DSL ใหม่ (compilerOptions) แทน kotlinOptions ที่ถูกถอดใน Kotlin 2.4</li>
+  </ul>
+</div>
+<div class="release">
+  <div class="vhead">
+    <span class="vtag">v1.9.23</span>
+    <span class="vdate">9 พฤศจิกายน 2026</span>
+  </div>
+  <h3>การเปลี่ยนแปลง <span class="en">Changes</span></h3>
+  <ul>
+    <li>เตือนเมื่อเอนจิน yt-dlp เก่าเกิน 120 วัน ทั้งฝั่ง desktop (แผง About) และ Android (หน้าต่างเช็กเวอร์ชัน) พร้อม event engine_outdated ใน log</li>
+    <li>analyze_events.py คำนวณอายุเอนจินจากเลข calver เอง จึงจับได้แม้ใน log รุ่นเก่าที่ไม่มี event ใหม่ และรายงานเป็น finding แรก</li>
+  </ul>
+</div>
+<div class="release">
+  <div class="vhead">
+    <span class="vtag">v1.9.22</span>
+    <span class="vdate">4 พฤศจิกายน 2026</span>
+  </div>
+  <h3>การเปลี่ยนแปลง <span class="en">Changes</span></h3>
+  <ul>
+    <li>แก้ชื่อไฟล์ดาวน์โหลดตรงชนกัน (เติม hash ของ URL) และไม่สร้างคิวซ้ำระหว่างที่ลิงก์เดิมยังรออยู่</li>
+    <li>เพิ่ม log ผลจบของ DownloadManager (download_done/download_failed พร้อมขนาดและ reason code)</li>
+    <li>ลด log noise — download_progress ทุก 2 วิ/ขั้น 5% และ page_loaded ที่ซ้ำ 3-5 ครั้งต่อการโหลด</li>
+    <li>แท็บพบวิดีโอเรียง master/HD ก่อน SD และแถว embed เปิดหน้าเว็บแทนการส่ง yt-dlp</li>
+    <li>อัปเดต youtubedl-android 0.17.3 เป็น 0.17.4 (yt-dlp ใหม่กว่า)</li>
+  </ul>
+</div>
+<div class="release">
+  <div class="vhead">
+    <span class="vtag">v1.9.21</span>
+    <span class="vdate">16 ตุลาคม 2026</span>
+  </div>
+  <h3>การเปลี่ยนแปลง <span class="en">Changes</span></h3>
+  <ul>
+    <li>เว็บโปรด (favorite websites): ปุ่ม ★บนแถบเครื่องมือบันทึกหน้าปัจจุบันคลิกเดียว (กดค้างเปิดรายการในหน้า) + แท็บเว็บโปรดใน Control Center</li>
+    <li>Android มี ★ชุดบน toolbar + แท็บเว็บโปรดใน sheet</li>
+    <li>แก้ selftest: _media_size_ready ขาด self. ทำ size probe ล้ม และ comment # หลุดใน TOOLBAR_JS ทำ toolbar ฉีดไม่สำเร็จ</li>
+  </ul>
+</div>
+<div class="release">
+  <div class="vhead">
+    <span class="vtag">v1.9.20</span>
+    <span class="vdate">16 ตุลาคม 2026</span>
+  </div>
+  <h3>การเปลี่ยนแปลง <span class="en">Changes</span></h3>
+  <ul>
+    <li>fix: flag ที่ผิด --concurrent-fragment-downloads (ไม่มีจริงใน yt-dlp) ทำ hls/dash ล้มทันที exit 2</li>
+    <li>แก้เป็น --concurrent-fragments (+N) ยืนยันกับ bundled yt-dlp v2026.08.19</li>
+  </ul>
+</div>
+<div class="release">
+  <div class="vhead">
+    <span class="vtag">v1.9.19</span>
+    <span class="vdate">15 ตุลาคม 2026</span>
+  </div>
+  <h3>การเปลี่ยนแปลง <span class="en">Changes</span></h3>
+  <ul>
+    <li>รายการวิดีโอแสดงภาพตัวอย่าง (poster/og:image) และขนาดไฟล์ (Range probe + transferSize) ทั้ง desktop toolbar และ Control Center</li>
+    <li>Android sheet แสดง thumbnail + ขนาด (Detector.kt sync ตาม desktop)</li>
+    <li>แก้ iframe scan เรียก report() จำนวนอาร์กิวเมนต์ผิด (label หาย) เป็น object-based</li>
+  </ul>
+</div>
+<div class="release">
+  <div class="vhead">
+    <span class="vtag">v1.9.18</span>
+    <span class="vdate">15 ตุลาคม 2026</span>
+  </div>
+  <h3>การเปลี่ยนแปลง <span class="en">Changes</span></h3>
+  <ul>
+    <li>หน้า Integrity เพิ่มแดชบอร์ดตรวจ checksum ทุกรุ่นสด</li>
+    <li>checksum-audit รันทันทีหลัง publish release + ทุกวัน 02:20 UTC</li>
+    <li>หน้าดาวน์โหลดเพิ่ม badge สถานะ checksum (เขียว/แดง) ลิงก์ไปหน้า Integrity</li>
+    <li>แก้ jq +  missing checkout ใน checksum-audit workflow</li>
+    <li>snapshot checksum เผยแพร่ผ่าน branch snapshot (หลบ branch protection ของ main)</li>
+  </ul>
+</div>
+<div class="release">
+  <div class="vhead">
+    <span class="vtag">v1.9.17</span>
+    <span class="vdate">14 ตุลาคม 2026</span>
+  </div>
+  <h3>การเปลี่ยนแปลง <span class="en">Changes</span></h3>
+  <ul>
+    <li><b>CI stale-checksum guard:</b> desktop/android release steps ตรวจแถว checksums.txt ที่ตัวเองอัปโหลดเทียบ <code>digest</code> ฝั่ง server (v1.9.15 audit ที่แถว exe ค้าง build เก่าจาก re-upload นอก CI)</li>
+    <li>เครื่องมือ <code>scripts/regen_checksums.py</code>: สร้าง checksums.txt จาก asset จริงทุกไฟล์ + โหมด <code>--verify</code> (ใช้แก้ย้อนหลัง 1.9.13/14/15 แล้ว)</li>
+    <li>unit 38/38: เทส sandbox ใหม่รันกลไก <code>.bat</code> swap จริงบน cmd.exe (rename→copy→tombstone sweep) โดย stub launcher</li>
+    <li>UI การ์ด "อัปเดตตัวแอป": แถบ progress สด (% + MB) + ปุ่ม "ดาวน์โหลดและติดตั้ง" คลิกเดียวที่เด้งจาก push update_available โดยไม่ต้องเปิดแท็บตั้งค่า</li>
+    <li>เพิ่ม <code>scripts/e2e_update_driver.py</code> (ขับ flow อัปเดตผ่าน CDP) + เอกสารสรุป docs/release-1.9.16-report.md</li>
+  </ul>
+</div>
+<div class="release">
+  <div class="vhead">
+    <span class="vtag">v1.9.16</span>
+    <span class="vdate">13 ตุลาคม 2026</span>
+  </div>
+  <h3>รุ่นข้ามสำหรับการทดสอบ E2E รอบสุดท้าย</h3>
+  <ul>
+    <li>รุ่นคั่นสำหรับ E2E รอบสุดท้าย: 1.9.15 (แก้ .bat เคลียร์ <code>_MEIPASS2</code>/<code>_PYI_*</code>) ต้องเป็นผู้สร้าง <code>.bat</code> เองจึงพิสูจน์ได้ — 1.9.16 จึงถูกปล่อยคู่เพื่อให้ทดสอบ <code>1.9.15 → 1.9.16</code> ว่า restart บูตได้สะอาด</li>
+    <li>ยืนยันหลัง release (2026-10-14): E2E round 4 (1.9.15 → 1.9.16) ผ่านครบ — ดาวน์โหลด 29 MB sha256 ตรง published, <code>.bat</code> เคลียร์ <code>_MEIPASS2</code>/<code>_PYI_*</code> ก่อน <code>start</code>, restart บูตสะอาด (<code>app_start version="1.9.16"</code>, ไม่มี update_error); รายละเอียดทั้งหมดใน docs/release-1.9.16-report.md</li>
+    <li>ตรวจ checksums ย้อนหลัง: <code>.sha256</code> รายไฟล์ตรงทุกรุ่น แต่แถว exe ใน checksums.txt ของ 1.9.13/14/15 ค่าค้าง build เก่า — อัปโหลด checksums.txt ใหม่จากไฟล์จริงทุกรุ่นแล้ว + เครื่องมือ <code>scripts/regen_checksums.py</code> + CI เพิ่ม step ตรวจ digest ตรวจห้าม stale</li>
+  </ul>
+</div>
+<div class="release">
+  <div class="vhead">
+    <span class="vtag">v1.9.15</span>
+    <span class="vdate">13 ตุลาคม 2026</span>
+  </div>
+  <h3>การแก้ (ต่อการตามแก้ restart)</h3>
+  <ul>
+    <li><b>เจอต้นเหตุจริงของ restart พัง (E2E รอบที่ 2):</b> PyInstaller onefile ตั้ง env <code>_MEIPASS2</code>/<code>_PYI_*</code> ที่ app รับสืบทอดแล้ว <code>os.startfile</code> รั่วผ่าน .bat — bootloader รุ่นใหม่เห็น env นี้เลย ข้ามการ extract ไปโหลด python314.dll จาก dir <code>_MEI</code> ของตัวเก่าที่ถูกลบแล้ว → "Failed to load Python DLL" .bat จึงเคลียร์ <code>_MEIPASS2</code>/<code>_PYI_*</code> ก่อน <code>start</code> เสมอ (rename tombstone ของ v1.9.14 ยังอยู่)</li>
+    <li>ยืนยัน: ทั้งรอบ 1–2 swap เอง sha256 ตรง published ทุกครั้ง, manual boot ผ่าน — บั๊กเกิดเฉพาะสาย env, unit test เพิ่มเคส set _MEIPASS2= ให้แทิน .bat</li>
+  </ul>
+</div>
+<div class="release">
+  <div class="vhead">
+    <span class="vtag">v1.9.14</span>
+    <span class="vdate">13 ตุลาคม 2026</span>
+  </div>
+  <h3>การแก้ (จากการทดสอบ flow จริง)</h3>
+  <ul>
+    <li><b>แก้บั๊ก restart หลังอัปเดต:</b> 1.9.12→1.9.13 ทดสอบจริงพบว่า .bat ที่ copy ทับ exe ที่กำลังรันแล้ว start ใหม่ทันที ชนกับ cleanup ของ bootloader ตัวเก่า ทำให้รุ่นใหม่เด้ง "Failed to load Python DLL ..._MEI*" — เปลี่ยนเป็น <b>rename</b> exe ที่รันอยู่คาชื่อ <code>.old</code> ก่อน (Windows อนุญาตแม้กำลังรัน) copy ไฟล์ใหม่เข้าเลขชื่อเดิม แล้ว start + ลบ <code>.old</code> ทีหลัง</li>
+    <li>ยืนยัน: ตัว exe ที่สลับแล้ว boot เองได้ปกติ (บั๊กเฉพาะจังหวะ restart), test_units 37/37, selftest exit 0</li>
+  </ul>
+</div>
+<div class="release">
+  <div class="vhead">
+    <span class="vtag">v1.9.13</span>
+    <span class="vdate">13 ตุลาคม 2026</span>
+  </div>
+  <h3>การเปลี่ยนแปลง <span class="en">Changes</span></h3>
+  <ul>
+    <li>ตั้งค่า "เช็คอัปเดตตัวแอปทุก (ชั่วโมง)" ได้ในแท็บ ⚙ ตั้งค่าแล้ว (0 = ปิดเช็คอัตโนมัติ)</li>
+    <li>updater อ่าน APP_VERSION แบบ attribute access (แก้จาก value import) — E2E ผ่านจริงกับ release จริง: check → download 31MB → sha256 ตรง → .bat stage</li>
+    <li>ยืนยันแล้ว: test_units 37/37, selftest desktop PASS (exit 0)</li>
+  </ul>
+</div>
+<div class="release">
+  <div class="vhead">
+    <span class="vtag">v1.9.12</span>
+    <span class="vdate">13 ตุลาคม 2026</span>
+  </div>
+  <h3>การเปลี่ยนแปลง <span class="en">Changes</span></h3>
+  <ul>
+    <li><b>Auto update (Windows desktop):</b> เช็ค GitHub Releases/latest หลังเปิดแอป 20 วิ. (throttle 12 ชม. ตาม <code>update_check_interval_hours</code>, ปิดได้ด้วยค่า 0) — มีรุ่นใหม่จะแจ้งใน Control Center + แท็บ ⚙ ตั้งค่า มีปุ่ม "ตรวจอัปเดตตอนนี้" เรียกใช้ได้เอง</li>
+    <li>ดาวน์โหลด <code>VDOGrabber-&lt;รุ่น&gt;-windows-x64.exe</code> + <code>.sha256</code> พร้อม progress, ตรวจ sha256 ก่อนใช้, แล้วสลับไฟล์ตัวเองผ่าน .bat (copy เมื่อโปรเซสปิด → รีสตาร์ทอัตโนมัติ)</li>
+    <li>UI ใหม่: การ์ด "อัปเดตตัวแอป" ในแท็บ ตั้งค่า + สถานะตรวจ/ดาวน์โหลด/ติดตั้งบน status bar; event ใหม่ update_check / update_available / update_downloading / update_downloaded / update_apply / update_error</li>
+    <li>Android ไม่แตะ - อัปเดตด้วยการติดตั้ง APK ใหม่ต่อไป</li>
+    <li>ยืนยันแล้ว: test_units 37/37, selftest desktop PASS (exit 0)</li>
+  </ul>
+</div>
+<div class="release">
+  <div class="vhead">
+    <span class="vtag">v1.9.11</span>
+    <span class="vdate">12 ตุลาคม 2026</span>
+  </div>
+  <h3>การเปลี่ยนแปลง <span class="en">Changes</span></h3>
+  <ul>
+    <li><b>probe-first fallback (Windows desktop, จาก funnel จริง):</b> งานที่ URL หน้าตา player (.html/.php/.aspx, /player) ถูกสแกนหาสตรีมจริงใน worker thread ก่อนเรียกเอนจิน — เจอ candidate (.mpd/.m3u8) ก็โหลดมันตรง ไม่พาด "Unsupported URL" ไม่เสีย engine-run เปล่า (field log: 10/10 error ที่ผ่านมาเป็น player.html → output.mpd ทุกตัว recovery ด้วย fallback เดิม)</li>
+    <li>ถ้าหน้าซ่อนสตรีมไว้ไม่เจอ → เอนจินลอง URL ต้นฉบับตามเดิม (fallback เดิมยังเฝ้าหลังบ้านอยู่ครบ)</li>
+    <li>docs/real-device-test-plan.md: เพิ่มเคส G (regression จาก dep bump v1.9.10) + ตรวจ sha256 ก่อนติดตั้ง</li>
+    <li>ยืนยันแล้ว: test_units 35/35, selftest desktop PASS (exit 0)</li>
+  </ul>
+  <h3>รอรอบถัดไป (ยังไม่รวมในรุ่นนี้)</h3>
+  <ul>
+    <li>Android parity ของ probe-first — log ที่เก็บได้วันนี้เป็นของฝั่ง desktop จึงยังไม่เปลี่ยนพฤติกรรมฝั่ง Android</li>
+  </ul>
+</div>
+<div class="release">
+  <div class="vhead">
+    <span class="vtag">v1.9.10</span>
+    <span class="vdate">11 ตุลาคม 2026</span>
+  </div>
+  <h3>อัปเดต dependencies (Dependabot sweep)</h3>
+  <ul>
+    <li>Android Gradle deps: material 1.13.0→1.14.0, junit 4.13.2→5.13/1.3.0 line, org.json 20240303→20260814 (JVM 72/72 ผ่าน + CI emulator E2E เขียวบน main)</li>
+    <li>CI: actions/checkout v7, setup-java v6, gradle/actions/setup-gradle v6, upload-artifact v7, cache v6, ubuntu-24.04 pinned (หมายเหตุ migration 2026-10-19)</li>
+    <li>Windows/dependabot config: จัดกลุ่ม minor/patch, กำหนด schedule monthly</li>
+    <li>PR ถูกปิด: youtubedl-android 0.18.1 (รวม yt-dlp เก่ากว่า 90 วัน — engine guard บล็อก, ยังใช้ 0.17.3)</li>
+  </ul>
+</div>
+<div class="release">
+  <div class="vhead">
+    <span class="vtag">v1.9.9</span>
+    <span class="vdate">10 ตุลาคม 2026</span>
+  </div>
+  <h3>การเปลี่ยนแปลง <span class="en">Changes</span></h3>
+  <ul>
+    <li>Android telemetry parity: origin tag + parsed download_error reason (เสมอกับ desktop v1.9.8) + TelemetryParityTest 5 ตัว</li>
+  </ul>
+</div>
+<div class="release">
+  <div class="vhead">
+    <span class="vtag">v1.9.8</span>
+    <span class="vdate">10 ตุลาคม 2026</span>
+  </div>
+  <h3>การเปลี่ยนแปลง <span class="en">Changes</span></h3>
+  <ul>
+    <li>telemetry: แยก selftest ออกจากสถิติผู้ใช้จริง (origin tag) + เก็บ reason ของ download_error_line + ทดสอบ fallback ข้าม 6 patterns</li>
+  </ul>
+</div>
+<div class="release">
+  <div class="vhead">
+    <span class="vtag">v1.9.7</span>
+    <span class="vdate">10 ตุลาคม 2026</span>
+  </div>
+  <h3>การเปลี่ยนแปลง <span class="en">Changes</span></h3>
+  <ul>
+    <li>fallback retry: UX ใหม่ - ระหว่างลอง fallback แสดง badge 'ลองแหล่งอื่น' แทน error สีแดง (จาก field log จริง 2 session)</li>
+  </ul>
+</div>
+<div class="release">
+  <div class="vhead">
+    <span class="vtag">v1.9.6</span>
+    <span class="vdate">10 ตุลาคม 2026</span>
+  </div>
+  <h3>การเปลี่ยนแปลง <span class="en">Changes</span></h3>
+  <ul>
+    <li>Windows app: เพิ่ม selftest phase ตรวจปุ่ม 📋 บนแถบเครื่องมือจริงใน webview — ใส่ URL ในคลิปบอร์ด กดปุ่ม แล้วหน้าต้องไปถึง URL นั้นทันที (ปิดช่องที่ v1.9.4/1.9.5 มีแค่ unit-level)</li>
+  </ul>
+</div>
+<div class="release">
+  <div class="vhead">
+    <span class="vtag">v1.9.5</span>
+    <span class="vdate">10 ตุลาคม 2026</span>
+  </div>
+  <h3>การเปลี่ยนแปลง <span class="en">Changes</span></h3>
+  <ul>
+    <li>Windows app ปรับจาก feedback: ปุ่ม 📋 บนแถบเครื่องมือเปิด URL จากคลิปบอร์ดทันที ไม่ต้องรอกด Enter อีกต่อไป</li>
+    <li><b>ไฟล์ติดตั้ง Windows แนบใน release แล้ว</b>: <code>VDOGrabber-1.9.5-windows-x64.exe</code> (PyInstaller onefile, selftest ผ่าน) + <code>.sha256</code> แยกต่างหาก — หน้าดาวน์โหลด (Pages) ดึง assets ผ่าน GitHub API จึงโชว์ไฟล์นี้เองอัตโนมัติ</li>
+  </ul>
+</div>
+<div class="release">
+  <div class="vhead">
+    <span class="vtag">v1.9.4</span>
+    <span class="vdate">10 ตุลาคม 2026</span>
+  </div>
+  <h3>การเปลี่ยนแปลง <span class="en">Changes</span></h3>
+  <ul>
+    <li>Windows app: 📋 ปุ่มคลิปบอร์ดบนแถบเครื่องมือในหน้าเว็บ — กดแล้วดึง URL จากคลิปบอร์ดมาใส่ช่องที่อยู่ (กด Enter เพื่อไป) ไม่ต้องพิมพ์ใหม่</li>
+    <li>ปุ่ม 📋 เปิดจากคลิปบอร์ดใน Control Center ทำงานเหมือนเดิม</li>
+  </ul>
+</div>
+<div class="release">
+  <div class="vhead">
+    <span class="vtag">v1.9.3</span>
+    <span class="vdate">9 ตุลาคม 2026</span>
+  </div>
+  <h3>การเปลี่ยนแปลง <span class="en">Changes</span></h3>
+  <ul>
+    <li>Android: ปุ่มลองใหม่แบบแตะครั้งเดียวสำหรับงานดาวน์โหลดที่ติดขัด (watchdog 1.9.2 ต่อยอด) — Snackbar ถามลองใหม่แล้วจัดคิวใหม่ผ่านเส้นทางเดิมทั้งหมด + event download_retry_offer/download_retry วัดผลใน field log</li>
+    <li>เอกสารทดสอบเครื่องจริงเพิ่มวิธีวิเคราะห์ zip ที่ผู้ใช้ส่งมาโดยตรง</li>
+  </ul>
+</div>
+<div class="release">
+  <div class="vhead">
+    <span class="vtag">v1.9.2</span>
+    <span class="vdate">9 ตุลาคม 2026</span>
+  </div>
+  <h3>การเปลี่ยนแปลง <span class="en">Changes</span></h3>
+  <ul>
+    <li>Android: watchdog จับงานดาวน์โหลดตรงที่จัดคิวแล้วเงียบหาย (download_queued ไม่มีตามเลย) เขียน event download_stuck ให้เห็นใน field log</li>
+    <li>สคริปต์วิเคราะห์ log อ่านไฟล์ zip ของ diagnostics ได้โดยตรงไม่ต้องแตกไฟล์</li>
+  </ul>
+</div>
+<div class="release">
+  <div class="vhead">
+    <span class="vtag">v1.9.1</span>
+    <span class="vdate">9 ตุลาคม 2026</span>
+  </div>
+  <h3>การเปลี่ยนแปลง <span class="en">Changes</span></h3>
+  <ul>
+    <li>Android: แก้แท็บไฟล์ที่ดาวน์โหลดแล้วในชีต 🎬 ว่างเปล่าเพราะ COLUMN_LOCAL_FILENAME โดน SecurityException — อ่านผ่าน COLUMN_LOCAL_URI แทน และกันให้แถวเดียวพังไม่ล้มทั้งลิสต์ (วิเคราะห์จาก field logs ผู้ใช้)</li>
+  </ul>
+</div>
+<div class="release">
+  <div class="vhead">
+    <span class="vtag">v1.9.0</span>
+    <span class="vdate">8 ตุลาคม 2026</span>
+  </div>
+  <h3>การเปลี่ยนแปลง <span class="en">Changes</span></h3>
+  <ul>
+    <li>ส่วนขยายเลือก variant คุณภาพสูงสุดของ HLS master เสมอ (แก้ไฟล์เล็กกว่าแอป Windows เมื่อ master ไม่มี BANDWIDTH)</li>
+    <li>ปฏิเสธสตรีมที่เสียงแยกไฟล์ (HLS EXT-X-MEDIA / DASH AdaptationSet) ด้วยข้อความชัดเจน แทนการเซฟไฟล์เล็กและไม่มีเสียง</li>
+    <li>E2E ส่วนขยาย 75 เคส (+5 ใหม่) ผ่านครบ</li>
+  </ul>
+</div>
+<div class="release">
+  <div class="vhead">
+    <span class="vtag">v1.8.0</span>
+    <span class="vdate">7 ตุลาคม 2026</span>
+  </div>
+  <h3>การเปลี่ยนแปลง <span class="en">Changes</span></h3>
+  <ul>
+    <li>แก้บั๊กดาวน์โหลดพร้อมกัน: แยกโฟลเดอร์ทำงานรายงาน (engine-work/&lt;pid&gt;) งานที่เสร็จก่อนไม่ไปแตะ/ลบไฟล์ชั่วคราวของงานที่ยังวิ่ง (สาเหตุ Errno 2 จาก field log)</li>
+    <li>ปิดเสียง CanceledException ตอนกดพักไม่ให้เป็น error ลอยๆ</li>
+    <li>ฝั่ง desktop เพิ่มพัก/ดาวน์โหลดต่อเทียบเท่า Android (ปุ่มใน Control Center)</li>
+    <li>+3 เทส (desktop 28, Android JVM 64)</li>
+  </ul>
+</div>
+<div class="release">
+  <div class="vhead">
+    <span class="vtag">v1.7.0</span>
+    <span class="vdate">7 ตุลาคม 2026</span>
+  </div>
+  <h3>การเปลี่ยนแปลง <span class="en">Changes</span></h3>
+  <ul>
+    <li>หยุดพัก/ดาวน์โหลดต่อการดาวน์โหลดสตรีม: ปุ่มพักในแถวและใน notification เก็บไฟล์ชั่วคราวของ yt-dlp ไว้แล้วบันทึกงานลง paused_jobs.tsv กดดาวน์โหลดต่อแล้วต่อจาก fragment เดิม (ไม่เริ่มใหม่)</li>
+    <li>หมวดหยุดพักไว้ในแท็บกำลังดาวน์โหลด พร้อมปุ่มลบเฉพาะไฟล์ชั่วคราว</li>
+    <li>+10 เทส JVM (รวม 62)</li>
+  </ul>
+</div>
+<div class="release">
+  <div class="vhead">
+    <span class="vtag">v1.6.1</span>
+    <span class="vdate">7 ตุลาคม 2026</span>
+  </div>
+  <h3>การเปลี่ยนแปลง <span class="en">Changes</span></h3>
+  <ul>
+    <li>จับเวอร์ชัน yt-dlp จริงตอนเปิดแอป (แก้ engine_ready version=null บนเครื่องจริง)</li>
+    <li>throttle log ความคืบหน้า 1 บรรทัด/วินาที ลด downloads.log จาก 1.2MB/4 งาน เหลือโครงสร้างสำคัญครบ</li>
+    <li>เอกสารบทเรียน field log ใน docs/research.md หัวข้อ 7</li>
+  </ul>
+</div>
+<div class="release">
+  <div class="vhead">
+    <span class="vtag">v1.6.0</span>
+    <span class="vdate">6 ตุลาคม 2026</span>
+  </div>
+  <h3>การเปลี่ยนแปลง <span class="en">Changes</span></h3>
+  <ul>
+    <li>ปุ่ม ล้างทั้งหมด ในแท็บดาวน์โหลดเสร็จแล้ว ยืนยันครั้งเดียวลบทุกไฟล์</li>
+    <li>แจ้งเตือนในแอปเมื่อดาวน์โหลดเสร็จ/ไม่สำเร็จ พร้อมปุ่มเปิดรายการสื่อ</li>
+    <li>เอกสารสถาปัตยกรรมการดาวน์โหลด Android ใน docs/research.md</li>
+  </ul>
+</div>
+<div class="release">
+  <div class="vhead">
+    <span class="vtag">v1.5.0</span>
+    <span class="vdate">6 ตุลาคม 2026</span>
+  </div>
+  <h3>การเปลี่ยนแปลง <span class="en">Changes</span></h3>
+  <ul>
+    <li>แยกแท็บ กำลังดาวน์โหลด / ดาวน์โหลดเสร็จแล้ว ในหน้าสื่อ (ตามคำขอผู้ใช้)</li>
+    <li>ยกเลิกได้ทีละรายการ พร้อมเปอร์เซ็นต์และแถบความคืบหน้ารายไฟล์</li>
+    <li>รองรับดาวน์โหลดพร้อมกันหลายไฟล์ เปอร์เซ็นต์ไม่ปนกันแล้ว</li>
+    <li>CI ทดสอบสคริปต์ release อัตโนมัติ (dry-run smoke)</li>
+  </ul>
+</div>
+<div class="release">
+  <div class="vhead">
+    <span class="vtag">v1.4.0</span>
+    <span class="vdate">6 ตุลาคม 2026</span>
+  </div>
+  <h3>การเปลี่ยนแปลง <span class="en">Changes</span></h3>
+  <ul>
+    <li>แสดงความคืบหน้าการดาวน์โหลดสด: chip 🎬 ขึ้นเปอร์เซ็นต์ทุกครึ่งวินาที + notification แบบมีแถบตัวเลข</li>
+    <li>รีเซ็ตรายการวิดีโอที่เจอเมื่อเปลี่ยนไปหน้าเว็บต่างเว็บ (หน้าเดียวกัน/โดเมนเดียวกันยังเก็บไว้)</li>
+    <li>ปุ่มแชร์ log เป็น zip ในหน้า Logs ส่งให้ผู้อื่นดูได้โดยไม่ต้องต่อ adb</li>
+    <li>เพิ่ม scripts/release.py คำสั่งเดียวจบสำหรับ release</li>
+  </ul>
+</div>
+<div class="release">
+  <div class="vhead">
+    <span class="vtag">v1.3.6</span>
+    <span class="vdate">6 ตุลาคม 2026</span>
+  </div>
+  <h3>ตามคำแนะนำที่ค้างจาก v1.3.5 (ทำครบทุกข้อ)</h3>
+  <ul>
+    <li><b>เพิ่มแผนทดสอบบนเครื่องจริง</b> (<code>docs/real-device-test-plan.md</code>) — เช็คลิสต์ 6 เคสจากบทเรียน field log (merrylion2/MPD, blob:, fake .mp4, no-file, ความเสถียร WebView) พร้อมวิธีดึง log กลับมาวิเคราะห์ (adb pull / Device Explorer) และเกณฑ์ผ่าน</li>
+    <li><b>เครื่องมือวิเคราะห์ events.jsonl</b> (<code>scripts/analyze_events.py</code>) — สรุป event ตามลำดับ funnel, ชี้สัญญาณปัญหาที่รู้จัก (blob:/no-file/HTML ปลอม/engine_ready ไม่มีเวอร์ชัน) รองรับ <code>--event</code> และ <code>--json</code> · มีเทสหน่วย 3 เคสใน scripts/test_units.py (รวมเป็น 27 เคส)</li>
+    <li><b>Android CI ทน emulator flake มากขึ้น</b> — <code>emulator-boot-timeout: 600</code> ให้ทั้ง 3 attempt (ตรงสาเหตุ "API level=1" ครึ่งบูตที่ timeout เดิม 300s) + cache gradle/AVD + warm AVD ล่วงหน้า</li>
+    <li><b>ฝั่ง desktop ได้ protection เทียบเท่า Android v1.3.5</b> — กรอง blob: ทั้งชั้น UI/TOOLBAR_JS/API/engine (event <code>download_skipped_blob</code>), exit 0 แต่ไม่มีไฟล์ → probe <code>-F</code> + event <code>download_no_file_probe</code> (ไม่รายงานสำเร็จลอย ๆ), ไฟล์ที่ได้เป็นหน้า HTML → เก็บเป็นหลักฐาน <code>.html</code> + event <code>download_not_media</code> + ลอง page-fallback อีกครั้งอัตโนมัติ · เอนจินจริงยืนยันว่า <code>output.mpd</code> ของ merrylion2 มี formats ให้โหลด</li>
+  </ul>
+</div>
+<div class="release">
+  <div class="vhead">
+    <span class="vtag">v1.3.5</span>
+    <span class="vdate">5 ตุลาคม 2026</span>
+  </div>
+  <h3>Android (แก้ผลวิเคราะห์จาก log ผู้ใช้จริง)</h3>
+  <ul>
+    <li><b>แก้ "ดาวน์โหลดสตรีมเสร็จ" แต่ไม่มีไฟล์เกิดขึ้น (log: <code>stream download done: null</code>)</b> — สาเหตุ: เอนจิน yt-dlp เขียนไฟล์ลง Downloads/VDOGrabber โดยตรง ซึ่ง scoped storage ของ Android 10+ (targetSdk 30+) ไม่ให้ไลบรารีที่ไม่ใช่มีเดียสร้างไฟล์ จึง exit 0 แต่ไม่มีไฟล์ตกดิสก์ — ตอนนี้เอนจิน เขียนลงโฟลเดอร์ app-private (<code>Android/data/&lt;pkg&gt;/files/engine-work</code>) แล้ว publishFile ย้ายเข้า Downloads/VDOGrabber ผ่าน MediaStore API ตามเดิม · ถ้า exit 0 แต่ยังไม่มีไฟล์ จะรัน probe <code>-F</code> แล้ว log สาเหตุจริง (DRM/geo/แผนผังไม่รู้จัก) เป็น event <code>download_no_file</code> แทนการรายงานสำเร็จลอย ๆ</li>
+    <li><b>แก้ spam <code>[sniff] intercept failed: A WebView method was called on thread 'ThreadPoolForeg'</code></b> — shouldInterceptRequest เคยเรียก <code>web.title</code> จาก background thread ทำให้การดักจับ media ทาง native พังทั้งเส้นทาง — ย้ายการอ่าน page/title ไปทำบน main thread แล้วบันทึกต่อที่นั่น (การดักจับกลับมาทำงาน)</li>
+    <li><b>กรองลิงก์ <code>blob:</code> ไม่ให้เข้าเอนจิน</b> — yt-dlp เข้าถึง blob URL ไม่ได้ตามธรรมชาติ (มีอยู่แค่ในหน้า); แจ้ง toast แนะนำให้ใช้ลิงก์อื่นในรายการ 🎬 แทน (event <code>download_skipped_blob</code>) · <code>routeOf()</code> คืน null สำหรับ URL ที่ใช้ไม่ได้แล้ว · sync กับฝั่ง desktop (DETECT_JS ไม่เปลี่ยน — แต่ routing ทั้งสองฝั่งกรอง blob)</li>
+    <li><b>notification เมื่อดาวน์โหลดล้มแสดงสาเหตุจริงของ yt-dlp</b> (เช่น "Unsupported URL: …") แทน stack trace ของ exception (<code>ytDlpErrorLine</code> — ERROR ก่อน WARNING)</li>
+    <li><b>E2E ใหม่ 2 เคส</b> (<code>HtmlSafetyNetE2E</code>): หน้า HTML ผ่าน DownloadManager ต้องโดนตรวจ + ลบ + ได้ URL สำหรับ re-route (เคส .mp4 ปลอมจาก v1.3.4) และ MPD SegmentTemplate บน loopback ผ่านเอนจินจริงต้องได้ ไฟล์ fMP4 ที่ไบต์ตรง init+seg1+seg2 (fixtures สร้างตอนรันเทส ไม่แตะ workflow) · ย้าย fixture ของ StreamEngineTest ไปใช้ work dir เดียวกับ service จริง</li>
+    <li><b>แก้ HTML safety net ของ v1.3.4 ที่ไม่เคยทำงานจริงบนเครื่องผู้ใช้</b> (E2E บน CI จับได้): ตัวตรวจ ".mp4 ที่ข้างในเป็น HTML" อ่านพาธไฟล์จาก <code>COLUMN_LOCAL_FILENAME</code> ซึ่ง Android ห้ามแอป targetSdk ≥ 24 ใช้ (SecurityException ถูกกลืนเงียบ ๆ) — เปลี่ยนมาอ่าน payload ผ่าน <code>dm.openDownloadedFile(id)</code> แล้วลบด้วย <code>dm.remove(id)</code> ทำให้ fake .mp4 โดนลบ + re-route ไปเอนจินได้จริงทุกเครื่อง (event <code>download_not_media</code> เริ่มเห็นได้ใน log)</li>
+  </ul>
+</div>
+<div class="release">
+  <div class="vhead">
+    <span class="vtag">v1.3.4</span>
+    <span class="vdate">5 ตุลาคม 2026</span>
+  </div>
+  <h3>Android (แก้ไฟล์ .mp4 ที่ข้างในเป็น HTML)</h3>
+  <ul>
+    <li><b>แก้ "กดดาวน์โหลดแล้วได้ไฟล์ .mp4 แต่เปิดไม่ได้ — ข้างในเป็น HTML ของหน้า player ไม่ใช่วิดีโอ"</b> — ลิงก์ที่ไม่มีนามสกุลไฟล์สื่อ (เช่น หน้า player/embed ที่เล่น DASH ผ่าน <code>output.mpd</code> ฝั่งใน) เคยถูกส่งเข้า DownloadManager แล้วเซฟ HTML ของหน้านั้นเป็น <code>ชื่อหน้า.mp4</code> — ตอนนี้จัดเส้นทางด้วย <code>routeOf()</code> ใหม่: ลิงก์ที่ไม่มีนามสกุลสื่อ = หน้าเว็บ → ส่งให้เอนจิน yt-dlp ในแอป (เปิดหน้า player แล้วดึงสตรีมจริงเอง) เหมือนกับลิงก์ m3u8/mpd โดยตรง · event log <code>download_rerouted</code></li>
+    <li><b>เช็ก magic bytes หลังดาวน์โหลดตรงเสร็จ</b> (safety net): ถ้า payload เป็น HTML (มี BOM/ช่องว่าง/comment นำหน้า <code>&lt;!doctype html</code> / <code>&lt;html</code> / <code>&lt;?xml</code>) จะลบไฟล์ปลอม + ลบแถว DownloadManager ทิ้ง บันทึก event <code>download_not_media</code> แล้ว<b>สลับไปดาวน์โหลดต่อด้วยเอนจิน yt-dlp ให้อัตโนมัติ</b> พร้อม toast แจ้งผู้ใช้</li>
+    <li>เพิ่ม JVM unit tests (<code>HtmlDetectorTest</code>): routing ของ URL ทั้ง 3 ชนิด + ตัวตรวจ HTML ครอบ BOM, ช่องว่าง, comment นำหน้า, XML และไบต์จริงของ mp4/webm/ts/mp3</li>
+  </ul>
+</div>
+<div class="release">
+  <div class="vhead">
+    <span class="vtag">v1.3.3</span>
+    <span class="vdate">5 ตุลาคม 2026</span>
+  </div>
+  <h3>Android (แก้ดาวน์โหลดไม่สำเร็จ)</h3>
+  <ul>
+    <li><b>แก้ "ดาวน์โหลดไม่สำเร็จ: java.io.IOException: File name too long"</b> — แอปตั้งชื่อไฟล์ตามชื่อหน้าเว็บ โดยเดิมจำกัดแค่ 100 *ตัวอักษร* ทั้งที่ ext4 จำกัด 255 *ไบต์* ต่อชื่อไฟล์ — ภาษาไทยใช้ 3 ไบต์/ตัว อิโมจิ 4 ไบต์/ตัว หน้าโฆษณาที่ชื่อยาว ๆ เลยทำให้ DownloadManager ปฏิเสธทันที ตอนนี้จำกัดชื่อด้วยจำนวนไบต์ UTF-8 (stem ≤ 180 ไบต์) ตัดที่ขอบตัวอักษร/อิโมจิเป๊ะ ไม่ตัดกลางคู่ · ครอบคลุมทั้ง DownloadManager, เทมเพลต yt-dlp และการ publish ลง MediaStore</li>
+    <li>CI: E2E บน emulator เพิ่ม attempt ที่ 3 รับมือ flake ที่โดนทั้ง 2 attempt บน tag v1.3.2 · แก้ checksums.txt ไม่ให้มีบรรทัด APK universal ซ้ำ (เขียนชื่อ universal ซ้ำใน sha256sum ตอน rename APKs)</li>
+  </ul>
+</div>
+<div class="release">
+  <div class="vhead">
+    <span class="vtag">v1.3.2</span>
+    <span class="vdate">5 ตุลาคม 2026</span>
+  </div>
+  <h3>Android (แก้ crash + จัด UI ใหม่)</h3>
+  <ul>
+    <li><b>แก้แอปปิดตัวเองเมื่อกดลิงก์/ปุ่มในหน้าเว็บ (เช่น ปุ่มโฆษณา overlay)</b> — สาเหตุ: หน้าเว็บที่มี สคริปต์โฆษณาหนัก ๆ ทำให้ renderer process ของ WebView ตาย และเมื่อไม่มี <code>onRenderProcessGone</code> Android จะปิดแอปทั้ง process ทันที — ตอนนี้จับ event นี้แล้ว <b>สร้าง WebView ใหม่แทนที่ตัวเก่า แล้วโหลดหน้าเดิมต่อ</b> (ถ้าหน้าเดิมทำล่มซ้ำจะขึ้นหน้าแจ้งเตือนแทน ไม่เข้าสู่ crash loop) · event log <code>render_gone</code></li>
+    <li>กันชนเพิ่ม: try/catch รอบ <code>shouldInterceptRequest</code> (การดักจับ media บนหน้าโฆษณาแน่น ๆ) และ รอบ bridge <code>reportMedia</code> (exception บน JS thread ปิดแอปได้) · ลิงก์ scheme อื่น (intent://, market:// ฯลฯ) บันทึกเป็น event <code>external_link</code> และปล่อย <code>javascript:</code> ให้รันในหน้าเหมือน เบราว์เซอร์ทั่วไป · จับ error ของหน้าเป็น event <code>page_error</code></li>
+    <li><b>UncaughtExceptionHandler เขียน <code>crash.log</code></b> (เหมือนฝั่งเดสก์ท็อป) — ถ้ายังมี crash ที่ไหน อีก จะเก็บ stack trace ไว้อ่านได้ใน Logs (แท็บ crash.log เพิ่มใหม่) · event <code>app_crash</code></li>
+    <li><b>ย้ายช่อง URL ลงด้านล่างของแอป</b> — แถบเครื่องมือทั้งแถว (ย้อนกลับ/ถัดไป/รีโหลด/ช่อง URL/ คลิปบอร์ด/Logs) อยู่ใต้หน้าเว็บ ส่วนแถบ 🎬 พบวิดีโอ ยังอยู่ขอบล่างสุดเหมือนเดิม</li>
+  </ul>
+</div>
+<div class="release">
+  <div class="vhead">
+    <span class="vtag">v1.3.1</span>
+    <span class="vdate">4 ตุลาคม 2026</span>
+  </div>
+  <h3>Desktop v1.3.1</h3>
+  <ul>
+    <li>ปุ่มใหม่ <b>"📋 เปิดจากคลิปบอร์ด"</b> ใน Control Center (แท็บดาวน์โหลด) — คัดลอกลิงก์จากที่ไหนก็ได้แล้ว กดปุ่มเดียว เปิดหน้านั้นในหน้าต่างเบราว์เซอร์ของแอปทันที · อ่านคลิปบอร์ดฝั่ง Python ด้วย ctypes จึงไม่ติด permission prompt ของ WebView2 · เลือก "บรรทัดแรกที่หน้าตาเป็น URL" (รับทั้งลิงก์เต็ม, โดเมนเปล่า ๆ ที่เติม https:// ให้, ข้อความที่มีลิงก์ปนอยู่ — แต่ไม่รับอีเมล/ข้อความธรรมดา) · ใส่ URL ที่เปิดกลับลงช่องวางลิงก์ด้วย · event log <code>clipboard_open</code></li>
+  </ul>
+  <h3>Android v1.3.1 (versionCode 14)</h3>
+  <ul>
+    <li>ปุ่มคลิปบอร์ด (ไอคอน 📋) เพิ่มในแถบเครื่องมือด้านบน ข้างช่อง URL — แตะแล้วอ่านลิงก์จากคลิปบอร์ด เปิดใน WebView ทันที ใช้กฎเดียวกับฝั่งเดสก์ท็อป · คลิปบอร์ดว่าง/ไม่มีลิงก์จะขึ้น toast บอกเหตุผล · event log <code>clipboard_open</code> / <code>clipboard_open_error</code></li>
+  </ul>
+  <h3>Build (Android toolchain)</h3>
+  <ul>
+    <li>อัปเกรด AGP 8.7.3 → <b>8.13.2</b> พร้อมไฟล์ <code>gradlew.bat</code> ใหม่ — และเพราะ AGP 8.13 ไม่ build บน Gradle 9.6+ (internal Problems API ถูกถอดออก) wrapper จึงลดจาก 9.8.0 ลงเป็น <b>9.5.1</b> (เพดานที่รองรับ) · เพิ่ม <code>gradle-daemon-jvm.properties</code> ล็อก JDK ของ daemon ที่ 25 พร้อมลิงก์ดาวน์โหลด foojay ทุก OS (CI จะดาวน์โหลด JDK เองอัตโนมัติ) · ตรวจแล้วด้วย <code>:app:compileDebugKotlin</code> ผ่านในเครื่อง</li>
+  </ul>
+</div>
+<div class="release">
+  <div class="vhead">
+    <span class="vtag">v1.3.0</span>
+    <span class="vdate">3 ตุลาคม 2026</span>
+  </div>
+  <h3>ส่วนขยาย Chrome v1.1.10</h3>
+  <ul>
+    <li><b>ดาวน์โหลดสตรีม DASH (mpd) ได้ในตัวส่วนขยายแล้ว</b> — เคสที่ผู้ใช้แจ้ง: กดดาวน์โหลดที่ iframe player แล้วขึ้น "สตรีมนี้ต้องใช้ VDOGrabber เวอร์ชันเดสก์ท็อป (yt-dlp): HLS/DASH stream - use the VDOGrabber desktop app (yt-dlp)" เพราะ v1.1.9 ทำ HLS ได้แต่ยังส่งต่อ DASH ให้แอปเดสก์ท็อป — ตอนนี้ service worker <b>ดึง MPD + ชิ้นส่วนทั้งหมดเอง</b> เลือก Representation คุณภาพสูงสุด (ถ่วงน้ำหนัก bandwidth, ชอบ video) แล้วประกอบเป็นไฟล์ .mp4 (fMP4) เดียวผ่าน offscreen assembler เหมือนที่ทำกับ .ts ของ HLS พร้อม progress บนแผงลอย (<code>vg:dashProgress</code>)</li>
+    <li>รองรับ SegmentTemplate ที่ประกาศบน MPD/Period/AdaptationSet/Representation (inherit ค่าตาม scope, template เจาะจงมากที่สุดชนะ, รองรับ $RepresentationID$/$Bandwidth$/$Number$ (มี padding)/$Time$) และ SegmentList/SegmentURL (อ่าน <code>sourceURL</code> แบบไม่สนตัวพิมพ์แล้ว)</li>
+    <li><b>เคสที่ผู้ใช้แจ้งเพิ่ม: MPD จริงจาก merrylion2.com ใช้ SegmentTemplate + SegmentTimeline (ไม่มี @duration) แต่ยังโดนปฏิเสธผิด ๆ ว่า "unsupported DASH layout (SegmentBase/indexed)"</b> — ตอนนี้นับ ชิ้นส่วนจาก <code>&lt;S t d r&gt;</code> ทุกรายการ (รวม @r ที่ซ้ำ, @t ที่ระบุเองหรือไต่ต่อจากก่อนหน้า, @r ติดลบ = นับถึงสุดสตรีมตาม mediaPresentationDuration) · รองรับ <b>SegmentBase/indexRange</b> (โปรไฟล์ on-demand) ด้วย: สื่อเป็น fMP4 ไฟล์เดียวที่ฝัง index ไว้ข้างใน → ดาวน์โหลดทั้งไฟล์จากข้อความใน <code>&lt;BaseURL&gt;</code> ของ Representation ที่เลือก · เหลือปฏิเสธอย่างชัดเจนเฉพาะเลย์เอาต์ที่ไม่รู้จักจริง ๆ หรือสตรีมสด</li>
+    <li>E2E ขยายเป็น 68 เช็ค: ไอเทม mpd ตรงและเส้นทาง embed → html-scan → mpd → ประกอบไฟล์ ต้องได้ไบต์ตรงกับ init+seg1+seg2 · เพิ่ม mpd แบบ SegmentTimeline (ได้ init+seg00001..00003 ผ่าน $Number%05d$ ครบไบต์ตรง) และแบบ SegmentBase/index (ได้ไฟล์ <code>&lt;BaseURL&gt;</code> ของ representation bandwidth สูงสุดเป๊ะ — ไฟล์ของ rep อื่น ตั้งใจให้ 404 กันเลือกผิด) (fixtures ใหม่ <code>dashplayer.html</code>, <code>dash/stream.mpd</code>, <code>dash/timeline.mpd</code>, <code>dash/segmentbase.mpd</code>, <code>dash/init.mp4</code>, <code>dash/seg1.m4s</code>, <code>dash/seg2.m4s</code>, <code>dash/seg0000x.m4s</code>, <code>dash/single.mp4</code>)</li>
+  </ul>
+  <h3>ส่วนขยาย Chrome v1.1.9</h3>
+  <ul>
+    <li><b>ดาวน์โหลดสตรีม HLS (m3u8) ได้ในตัวส่วนขยายแล้ว</b> — เคสที่ผู้ใช้แจ้ง: ไอเทม iframe player (เช่น merrylion2.com) "ไม่ดาวน์โหลดไฟล์" เพราะตัว resolve หาเจอสตรีม m3u8 แล้ว แต่ Chrome รวมสตรีม HLS เองไม่ได้ จึงบังคับไปใช้แอปเดสก์ท็อปเสมอ — ตอนนี้ service worker จะ<b>ดึง manifest + ชิ้นส่วนทั้งหมดเอง</b> (ข้ามโดเมนได้เพราะ host_permissions) แล้วประกอบเป็นไฟล์ .ts เดียวผ่าน offscreen assembler (pipeline เดียวกับที่ yt-dlp ทำให้แอปเดสก์ท็อป) พร้อม progress บนแผงลอย</li>
+    <li>รองรับ master playlist (เลือกคุณภาพสูงสุด), <code>#EXT-X-MAP</code> (fMP4 init segment) และปฏิเสธอย่างชัดเจน เมื่อสตรีมเข้ารหัส AES-128 (ยังต้องใช้แอปเดสก์ท็อป) · DASH (mpd) ยังส่งต่อแอปเดสก์ท็อปเหมือนเดิม</li>
+    <li>E2E ขยายเป็น 60 เช็ค: ไอเทม m3u8 ตรงและเส้นทาง embed → html-scan → m3u8 → ประกอบไฟล์ ต้องได้ไบต์ตรงกับชิ้นส่วนต้นทาง (fixtures ใหม่ <code>hlsplayer.html</code>, <code>hls/stream.m3u8</code>, <code>hls/seg1.ts</code>, <code>hls/seg2.ts</code>)</li>
+  </ul>
+  <h3>Desktop v1.3.0</h3>
+  <ul>
+    <li><b>แท็บใหม่ "🕸 Scrape (Sieve)" เชื่อมต่อ Sieve scrape API (scrape.usesieve.com)</b> — เครื่องมือสกัดข้อมูล หน้าเว็บเพิ่มเติมใน Control Center: เชื่อมต่อด้วย <b>Device Login</b> (แอปสร้างลิงก์ให้เปิดในเบราว์เซอร์ แล้วอนุมัติรหัสอุปกรณ์ — ไม่ต้องคอปปี้ key เอง) หรือวาง API key (<code>dc_sk_...</code>) พร้อมปุ่มตรวจเครดิต รัน scrape job และดูสถานะ/ผลลัพธ์ย้อนหลังได้ในแท็บเดียวกัน · ไม่มี key = โมดูลทั้งหมด dormant (ไม่มี request ออกไปไหน แอปทำงานเหมือนเดิมทุกอย่าง)</li>
+    <li>ความปลอดภัยตามหลักการเดิม: key เก็บใน settings.json เฉพาะเครื่อง (มี <code>SIEVE_API_KEY</code> env fallback) <b>ไม่ถูกเขียนลง log / ถูก redact ใน events.jsonl / ไม่ถูก export / ไม่คืนค่ากลับ UI</b> · ทุก run บันทึกลง <code>sieve_runs.json</code> <b>ก่อน</b>เริ่ม poll กัน run ซ้ำเมื่อแอปล้มกลางทาง (POST ใช้เครดิตทันทีที่ถูกยอมรับ)</li>
+    <li>HTTP client บน stdlib urllib เดิม (ไม่เพิ่ม dependency) · transport inject ได้ — unit tests ใหม่ จำลอง response/retry/status ได้โดยไม่ยิงเน็ตจริง [1.3.0]: https://github.com/NarDecH/VDO_Download_APK/releases/tag/v1.3.0</li>
+  </ul>
+</div>
+<div class="release">
+  <div class="vhead">
+    <span class="vtag">v1.2.2</span>
+    <span class="vdate">1 ตุลาคม 2026</span>
+  </div>
+  <h3>ส่วนขยาย Chrome v1.1.8</h3>
+  <ul>
+    <li><b>แก้บั๊ก "iframe ดาวน์โหลดผิดไฟล์"</b> (เช่น แผงโชว์ <code>iframe player</code> ของ merrylion2.com แต่ได้ไฟล์อื่น): ตัว resolve ตัด fallback "หยิบสื่อใดก็ได้ในแท็บ" ทิ้ง — ตอนนี้ยอมรับเฉพาะ<b>สื่อที่หน้า player นั้นโหลดจริง</b> (webRequest จำต้นทาง document ของทุก request เป็นครั้งแรก) หรือ URL ตรงเป๊ะ หน้าเว็บที่ไม่ใช่ player จะไม่ถูกตอบแทน (กันโฆษณา/คลิปอื่นหลุดมา)</li>
+    <li><b>สแกน HTML ของหน้า player เองใน SW</b> — เลียนแบบ fallback ของแอปเดสก์ท็อป (<code>_page_fallback</code>): เมื่อไม่มีสื่อในแท็บ จะ fetch หน้า player มาหา URL สื่อ (รวมแบบซ่อนใน <code>atob("...")</code> base64 ของ player ที่ obfuscate) แล้วดาวน์โหลดจากลิงก์นั้นโดยตรง — ครอบเคส player ที่ซ่อนสตรีมใน JS ทั้งที่เปิด/ไม่เปิดหน้า</li>
+    <li>E2E ขยายเป็น 56 เช็ค: หน้าที่มีทั้งคลิปหลอก + iframe player ต้องได้คลิปของ player, player-obf (atob) และ player-hidden (สร้าง <code>&lt;video&gt;</code> ด้วย JS) ผ่านครบ (fixtures ใหม่ <code>wrongfile.html</code>, <code>player-obf.html</code>, <code>player-hidden.html</code>, <code>video/clip2.mp4</code>, <code>video/clip3.mp4</code>)</li>
+  </ul>
+  <h3>Desktop v1.2.2</h3>
+  <ul>
+    <li><b>☁️ ซิงค์รายการเว็บที่ยกเว้นผ่าน GitHub Gist</b> — ใส่ GitHub token (สิทธิ์ gist) ครั้งเดียวต่อเครื่อง/เบราว์เซอร์ แล้วกดอัปโหลด/ดาวน์โหลดเพื่อใช้รายการเดียวกันทุกที่ ทั้งแอปเดสก์ท็อปและส่วนขยาย (จะสร้าง secret gist ให้เองครั้งแรก) token เก็บในเครื่องเท่านั้น (settings.json / chrome.storage.local) <b>ไม่ถูกเขียนลง log</b> และถูก redact ใน events.jsonl เสมอ</li>
+  </ul>
+  <h3>ส่วนขยาย Chrome v1.1.6</h3>
+  <ul>
+    <li><b>แก้ปุ่มดาวน์โหลดของ iframe embed ที่ได้ไฟล์ HTML</b> — ตอนนี้ระบบจะ resolve หา<b>ไฟล์วิดีโอที่หน้า player นั้น เล่นอยู่จริง</b> (จากสื่อที่ตรวจพบในแท็บ → แหล่ง <code>&lt;video&gt;</code> สด) แล้วดาวน์โหลดไฟล์วิดีโอแทนหน้าเว็บ</li>
+    <li>หน้า player ที่<b>ไม่มีสื่อให้ดาวน์โหลด</b>จะถูกปฏิเสธพร้อมข้อความแนะนำ (แทนการเซฟ HTML ปลอม ๆ)</li>
+    <li>ลิงก์ที่ resolve แล้วเป็นสตรีม HLS/DASH จะแนะนำให้ใช้แอปเดสก์ท็อป (Chrome รวมไฟล์สตรีมไม่ได้)</li>
+    <li>Safety net: ถ้าดาวน์โหลดตรงแล้วได้เนื้อหา HTML (content-type) ไฟล์จะถูกลบทิ้งและแจ้งเตือนทันที [1.2.2]: https://github.com/NarDecH/VDO_Download_APK/releases/tag/v1.2.2</li>
+  </ul>
+</div>
 <div class="release">
   <div class="vhead">
     <span class="vtag">v1.2.1</span>
     <span class="vdate">1 ตุลาคม 2026</span>
-    <span style="flex:1"></span>
-    <a class="vtag" style="background:var(--grn);font-size:13px;text-decoration:none" href="index.html">⬇ ดาวน์โหลด</a>
   </div>
-
-  <h3>ส่วนขยาย Chrome v1.1.5 <span class="en">Extension</span></h3>
+  <h3>ส่วนขยาย Chrome v1.1.5</h3>
   <ul>
-    <li><b>ส่งออก/นำเข้ารายการเว็บที่ยกเว้นใน popup</b> — ไฟล์ <code>vdograbber-exclusions.json</code>
-        ใช้ร่วมกับแอปเดสก์ท็อปได้ (ฟอร์แมตเดียวกันทั้งสองแพลตฟอร์ม) การนำเข้าเป็นแบบผสาน
-        กรองรายการซ้ำ/ไม่ถูกต้องอัตโนมัติ</li>
-    <li>ปุ่ม "🚫 ยกเว้นเว็บนี้" บนแผงลอยในหน้าเว็บ — กดยืนยันสองครั้ง (กันคลิกพลาด) แล้วโดเมนปัจจุบัน
-        ถูกเพิ่มเป็นรายการยกเว้นและแผงหายจากหน้าทันที — ไม่ต้องเปิด popup</li>
-    <li><b>แก้ matcher รายการยกเว้นให้ตรงกันทั้งสามฝั่ง</b> — พอร์ตใน URL ไม่มีผลต่อการจับคู่ ·
-        ปุ่มยกเว้นใช้ hostname ไม่รวมพอร์ต · <code>*.domain</code> ครอบโดเมนหลักด้วย</li>
+    <li><b>ส่งออก/นำเข้ารายการเว็บที่ยกเว้นใน popup</b> — ไฟล์ <code>vdograbber-exclusions.json</code> ใช้ร่วมกับ แอปเดสก์ท็อปได้ การนำเข้าเป็นแบบผสานและกรองรายการที่ไม่ถูกต้องอัตโนมัติ</li>
   </ul>
-
-  <h3>เดสก์ท็อป <span class="en">Desktop</span></h3>
+  <h3>Desktop</h3>
   <ul>
-    <li><b>ส่งออก/นำเข้ารายการเว็บที่ยกเว้น</b> — ปุ่มในการ์ด "🚫 ยกเว้นเว็บไซต์" ไฟล์
-        <code>vdograbber-exclusions.json</code> ใช้ร่วมกับส่วนขยาย Chrome ได้ การนำเข้าเป็นแบบผสาน
-        (merge) ไม่ซ้ำ และกรองรายการที่ไม่ถูกต้องทิ้งก่อนบันทึก</li>
-    <li>ฟีเจอร์ยกเว้นเว็บไซต์บนแอปเดสก์ท็อป — การ์ด "🚫 ยกเว้นเว็บไซต์" ในแท็บ ⚙ ตั้งค่า เพิ่ม/ลบรายการได้
-        เก็บถาวรใน settings.json — หน้าที่ยกเว้นจะไม่ถูกฉีดตัวตรวจจับและไม่มีแถบเครื่องมือ</li>
-    <li><b>selftest + unit tests ครอบระบบยกเว้น</b> — selftest เพิ่มเฟส exclusion (matcher 11 เคส +
-        Api round-trip + gate) และ unit test ของ matcher (รวม 12 ข้อ)</li>
+    <li><b>ส่งออก/นำเข้ารายการเว็บที่ยกเว้น</b> — ปุ่มในการ์ด "🚫 ยกเว้นเว็บไซต์" ไฟล์ <code>vdograbber-exclusions.json</code> ใช้ร่วมกับส่วนขยาย Chrome ได้ (ฟอร์แมตเดียวกันทั้งสองแพลตฟอร์ม) การนำเข้าเป็นแบบผสาน (merge) ไม่ซ้ำ และกรองรายการที่ไม่ถูกต้องทิ้งก่อนบันทึก</li>
+    <li>selftest เฟส exclusions เพิ่ม export→import round-trip (re-import แล้วรายการไม่ซ้ำ + ปฏิเสธรูปแบบเสีย) และ unit test ใหม่ <code>test_exclusion_transfer</code> (รวม 13 ข้อ) · E2E ส่วนขยาย 40 เช็ค (เฟส bridge export/import)</li>
   </ul>
 </div>
-<div class="dot" style="top:150px"></div>
+<div class="release">
+  <div class="vhead">
+    <span class="vtag">v1.2.0</span>
+    <span class="vdate">1 ตุลาคม 2026</span>
+  </div>
+  <h3>ส่วนขยาย Chrome v1.1.4</h3>
+  <ul>
+    <li><b>ปุ่ม "🚫 ยกเว้นเว็บนี้" บนแผงลอยในหน้าเว็บโดยตรง</b> — ไม่ต้องเปิด popup อีกต่อไป กดหนึ่งครั้งเพื่อยืนยัน (ยืนยันซ้ำภายใน 4 วินาที) แล้วโดเมนปัจจุบันถูกเพิ่มเป็นรายการยกเว้นและแผงหายจากหน้าทันที</li>
+    <li><b>แก้ matcher รายการยกเว้นให้ตรงกันทั้งสามฝั่ง</b> (content script / service worker / desktop Python): พอร์ตใน URL ไม่มีผลต่อการจับคู่ (<code>127.0.0.1</code> ครอบทุกพอร์ต) · ปุ่มยกเว้นใช้ hostname ไม่รวมพอร์ต · <code>*.domain</code> ครอบโดเมนหลักด้วย (เหมือนกฎโดเมนเปล่า) — sync กันแบบ 1:1 ทุกฝั่ง</li>
+  </ul>
+  <h3>Desktop v1.2.0</h3>
+  <ul>
+    <li><b>ฟีเจอร์ยกเว้นเว็บไซต์บนแอปเดสก์ท็อป</b> (มาบรรจบกับส่วนขยาย): ตั้งค่าใน Control Center แท็บ ⚙ ตั้งค่า → การ์ด "🚫 ยกเว้นเว็บไซต์" — เพิ่ม/ลบรายการได้ เก็บถาวรใน settings.json หน้าที่ยกเว้นจะ<b>ไม่ถูกฉีดตัวตรวจจับ และไม่มีแถบเครื่องมือ</b> (gate ทั้ง _on_loaded / watchdog / report_media) พร้อม selftest เพิ่มเกณฑ์ใหม่ (exclusion matcher + Api round-trip + gate) และ unit tests ครอบ matcher 12 ข้อ</li>
+  </ul>
+</div>
 <div class="release">
   <div class="vhead">
     <span class="vtag">v1.1.9</span>
     <span class="vdate">30 กันยายน 2026</span>
-    <span style="flex:1"></span>
-    <a class="vtag" style="background:var(--grn);font-size:13px;text-decoration:none" href="index.html">⬇ ดาวน์โหลด</a>
   </div>
-
-  <h3>เพิ่มใหม่ <span class="en">Added</span></h3>
+  <h3>เพิ่มใหม่ (Added)</h3>
   <ul>
-    <li><b>E2E บน emulator สำหรับการลบไฟล์</b> — สร้างไฟล์แบบที่แอปสร้างจริงทั้ง 3 เส้นทาง
-        (MediaStore publish · ไฟล์ดิบ · DownloadManager จาก loopback HTTP) แล้วลบผ่าน
-        DownloadCleaner ยืนยันไฟล์หายจากดิสก์ + รายการหาย — รันอัตโนมัติใน CI</li>
-    <li><b>changelog.html มีแถบ "release ล่าสุด" แบบ dynamic</b> ดึง GitHub API เหมือน index.html</li>
+    <li><b>E2E บน emulator สำหรับการลบไฟล์</b> (<code>DownloadCleanerE2E</code>) — สร้างไฟล์แบบที่แอปสร้างจริง 3 เส้นทาง: publish เข้า MediaStore Downloads/VDOGrabber (เส้นทางเอนจิน yt-dlp), ไฟล์ดิบในโฟลเดอร์ (leftover), และงาน DownloadManager จริงที่ดาวน์โหลดจาก loopback HTTP → ลบผ่าน DownloadCleaner → ยืนยันไฟล์หายจากดิสก์ + รายการหาย รันอัตโนมัติใน <code>connectedDebugAndroidTest</code> ของ CI</li>
+    <li><b>หน้า changelog.html มีแถบ "release ล่าสุด" แบบ dynamic</b> — ดึง <code>/releases/latest</code> จาก GitHub API เหมือน index.html แสดง tag/วันที่/จำนวนไฟล์ + ลิงก์ดาวน์โหลด (timeline เขียนมือยังคงเดิม)</li>
   </ul>
-
-  <h3>บำรุงรักษา <span class="en">Maintenance</span></h3>
+  <h3>บำรุงรักษา (Maintenance)</h3>
   <ul>
-    <li><b>Pin CI runner images</b> — <code>ubuntu-24.04</code> / <code>windows-2025</code> แทน
-        <code>-latest</code> (ubuntu-latest จะย้ายไป Ubuntu 26 เมื่อ 19 ต.ค. 2026)</li>
-    <li><b>Refactor: DownloadCleaner</b> — ตรรกะ list/ลบแยกเป็น object ที่ JVM-testable
-        (จุดแตะระบบเหลือ 2 จุด ครอบด้วย E2E)</li>
+    <li><b>Pin CI runner images</b> — <code>ubuntu-24.04</code> (android) และ <code>windows-2025</code> (desktop) แทน <code>-latest</code>: GitHub ประกาศว่า <code>ubuntu-latest</code> จะย้ายไป Ubuntu 26 เมื่อ 19 ตุลาคม 2026 (actions/runner-images#14748) — ปักหมุดภาพที่พิสูจน์แล้วไว้ก่อน แล้วค่อยอัปเกรดเป็นชุด ๆ ที่ทดสอบแล้ว</li>
+    <li><b>Refactor: <code>DownloadCleaner</code></b> — ตรรกะ list/ลบของส่วน "ไฟล์ที่ดาวน์โหลดแล้ว" ถูกดึงออกจาก MainActivity เป็น object เดียว แยกจุดแตะระบบ (<code>systemList</code> / <code>systemDelete</code>) ออกจากตรรกะบริสุทธิ์ (identity priority, dedupe, <code>identities</code> count) ทดสอบได้บน JVM — เพิ่ม <code>DownloadCleanerTest</code> [1.1.9]: https://github.com/NarDecH/VDO_Download_APK/releases/tag/v1.1.9</li>
   </ul>
 </div>
-<div class="dot" style="top:150px"></div>
 <div class="release">
   <div class="vhead">
     <span class="vtag">v1.1.8</span>
     <span class="vdate">30 กันยายน 2026</span>
   </div>
-  <h3>เพิ่มใหม่ <span class="en">Added</span></h3>
+  <h3>เพิ่มใหม่ (Added) — จัดการไฟล์ที่ดาวน์โหลดแล้วจาก UI โดยตรง</h3>
   <ul>
-    <li><b>Android: ส่วน "ไฟล์ที่ดาวน์โหลดแล้ว" ในชีต 🎬 พบวิดีโอ</b> — รวมไฟล์จาก DownloadManager,
-        MediaStore (Q+) และไฟล์จริงใน <code>Downloads/VDOGrabber</code> (dedupe ตามชื่อ) — ทุกแถวมี
-        ปุ่ม "ลบไฟล์" พร้อมยืนยัน ลบแล้วแถวหายจากชีตทันที</li>
-    <li><b>Desktop: selftest ทดสอบการลบไฟล์</b> — หลังดาวน์โหลดจริงสำเร็จ ทดสอบ
-        <code>Api.download_delete_file</code> ต่อ: ไฟล์ต้องหายจากดิสก์ + การ์ดหลุดจากรายการ</li>
+    <li><b>Android: ส่วน "ไฟล์ที่ดาวน์โหลดแล้ว" ในชีต 🎬 พบวิดีโอ</b> — รวมไฟล์จาก DownloadManager (direct), รายการ MediaStore ที่เผยแพร่แล้ว (Q+) และไฟล์จริงใน Downloads/VDOGrabber (dedupe ตามชื่อ, เรียงตามวันแก้ไขล่าสุด) ทุกแถวมีปุ่ม "ลบไฟล์" พร้อม dialog ยืนยัน — ลบผ่าน DownloadManager.remove() / MediaStore delete (Q+) / File.delete() แล้วแถวหายจากชีตทันที (event: <code>download_deleted</code> / <code>download_delete_error</code>)</li>
+    <li><b>Desktop: selftest ครอบการลบไฟล์แล้ว</b> — หลังดาวน์โหลดจริงสำเร็จ ทดสอบ <code>Api.download_delete_file</code> ต่อทันที: ไฟล์ต้องหายจากดิสก์ + การ์ดต้องหลุดจากรายการ (ขั้น <code>delete_file</code>, ไม่ผ่าน = selftest FAIL)</li>
   </ul>
-
-  <h3>บำรุงรักษา <span class="en">Maintenance</span></h3>
+  <h3>บำรุงรักษา (Maintenance)</h3>
   <ul>
-    <li><b>CI guard ปิด draft release ถาวร</b> — <code>gh release edit --draft=false</code> ท้าย step
-        "Attach to release" ทั้ง desktop/android กัน release กลายเป็น draft เมื่อแท็กถูกสร้างใหม่</li>
-    <li>เอกสาร changelog.html อัปเดตรายการ v1.1.5–v1.1.8 · ตรวจยืนยันหน้า Pages ดึง
-        <code>/releases/latest</code> ถูกต้อง</li>
+    <li><b>CI guard ปิด draft release ถาวร</b> — ท้าย step "Attach to release" ของทั้ง desktop.yml และ android.yml เพิ่ม <code>gh release edit --draft=false</code> กันกรณีแท็กถูกลบ/สร้างใหม่แล้ว release กลายเป็น draft อัตโนมัติ (เหตุการณ์เดียวกับ v1.1.7)</li>
+    <li><b>เอกสาร changelog.html</b> อัปเดตรายการ v1.1.5–v1.1.7 (ก่อนหน้านี้ค้างที่ v1.0.1) พร้อม footer เวอร์ชัน 1.1.8</li>
+    <li>ตรวจยืนยันหน้า Pages ดึง release ถูกต้อง — <code>/releases/latest</code> คืน tag <code>v1.1.7</code> (published, Latest) หน้าเว็บจึงแสดงไฟล์ + checksum ถูกต้องโดยไม่ต้องแก้โค้ด</li>
+    <li>Downloader เพิ่ม helper <code>humanSize()</code> (pure, JVM-tested) สำหรับแสดงขนาดไฟล์ในชีต [1.1.8]: https://github.com/NarDecH/VDO_Download_APK/releases/tag/v1.1.8</li>
   </ul>
 </div>
-<div class="dot" style="top:150px"></div>
 <div class="release">
   <div class="vhead">
     <span class="vtag">v1.1.7</span>
     <span class="vdate">30 กันยายน 2026</span>
   </div>
-  <h3>เพิ่มใหม่ <span class="en">Added</span></h3>
+  <h3>เพิ่มใหม่ (Added) — ลบไฟล์จากการ์ด done ได้เลย (ทั้งสองแพลตฟอร์ม)</h3>
   <ul>
-    <li><b>ปุ่ม "ลบไฟล์" บนการ์ด done ทั้งสองแพลตฟอร์ม</b> — Desktop: ยืนยันด้วย dialog ในแอป
-        (pywebview ไม่รองรับ <code>window.confirm</code>) แล้วลบไฟล์จากดิสก์จริง + การ์ดหาย
-        (<code>download_delete_file</code>) · Android: ปุ่ม "ลบไฟล์" ในแจ้งเตือนดาวน์โหลดสตรีมเสร็จ
-        ผ่าน DeleteFileActivity (trampoline) + Toast ยืนยัน</li>
-    <li><b>Android &lt;10</b>: ตอน publish เข้า MediaStore ใส่ <code>MediaColumns.DATA</code>
-        (เส้นทางเต็ม) ด้วย มิฉะนั้นไฟล์ไม่ปรากฏใน Downloads/VDOGrabber</li>
+    <li><b>Desktop</b>: ปุ่ม "🗑 ลบไฟล์" บนการ์ดที่เสร็จแล้ว — ยืนยันด้วย dialog ในแอป (pywebview ไม่รองรับ window.confirm) แล้วลบไฟล์ออกจากดิสก์จริง พร้อมการ์ดหายจากรายการทันที (Api <code>download_delete_file</code>)</li>
+    <li><b>Android</b>: แจ้งเตือนเมื่อดาวน์โหลดสตรีมเสร็จ มีปุ่ม "ลบไฟล์" — ลบจาก MediaStore ผ่าน DeleteFileActivity (trampoline) พร้อม Toast ยืนยัน</li>
+    <li>แก้ Android &lt;10: ตอน publish เข้า MediaStore ต้องใส่ <code>MediaColumns.DATA</code> (เส้นทางเต็ม) ด้วย มิฉะนั้นไฟล์จะไม่ปรากฏใน Downloads/VDOGrabber</li>
   </ul>
-  <h3>แก้ไข <span class="en">Fixed</span></h3>
+  <h3>แก้ไข (Fixed)</h3>
   <ul>
-    <li><b>CI</b>: E2E emulator step รันใหม่ได้ 1 ครั้ง (emulator ใหม่ + hardening options) —
-        เจอจริงบน tag v1.1.6 ที่ ADB shell ไม่ตอบสนองตั้งแต่บูต</li>
-    <li>Downloader (direct downloads) ตั้งชื่อไฟล์จาก title ของหน้าเว็บแบบเดียวกับเอนจิน + desktop
-        (sanitize + นามสกุลครบ) พร้อม JVM unit tests</li>
-    <li>release v1.1.6: เติม <code>.sha256</code> ของ extension zip ที่ตกหล่น + ตรวจ checksum ทุกไฟล์</li>
+    <li><b>CI</b>: E2E emulator step รันใหม่ได้ 1 ครั้งด้วย emulator ใหม่ (fresh boot + hardening options <code>-no-snapshot -camera-back none</code> ฯลฯ) เพราะบน runner บางครั้ง ADB shell ไม่ตอบสนองตั้งแต่บูต (เจอจริงบน tag v1.1.6)</li>
+    <li>Downloader (direct downloads บน Android) ตั้งชื่อไฟล์จาก title ของหน้าเว็บแบบเดียวกับเอนจิน yt-dlp + desktop แล้ว (sanitize + ใส่นามสกุลให้ครบ) พร้อม JVM unit tests ใหม่</li>
+    <li>release v1.1.6: เติมไฟล์ <code>VDOGrabber-chrome-extension-1.1.2.zip.sha256</code> ที่ตกหล่น และตรวจแล้วว่า checksum ทุกไฟล์ตรงกับของจริง [1.1.7]: https://github.com/NarDecH/VDO_Download_APK/releases/tag/v1.1.7</li>
   </ul>
 </div>
-<div class="dot" style="top:150px"></div>
 <div class="release">
   <div class="vhead">
     <span class="vtag">v1.1.6</span>
     <span class="vdate">30 กันยายน 2026</span>
   </div>
-  <h3>เพิ่มใหม่ <span class="en">Added</span> — Desktop</h3>
+  <h3>เพิ่มใหม่ (Added) — Desktop: ตั้งชื่อไฟล์ตามหน้าเว็บ + กันชื่อซ้ำ + ล้างรายการ</h3>
   <ul>
-    <li><b>ตั้งชื่อไฟล์ตาม title ของเว็บ</b> (sanitize อักขระต้องห้ามของ Windows) และ
-        <b>กันชื่อซ้ำ</b> <code>ชื่อ (2).mp4</code>, <code>(3)</code>, …</li>
-    <li><b>ปุ่ม "🧹 ล้างรายการ"</b> ในแท็บดาวน์โหลด + <b>ปุ่ม "📂 โฟลเดอร์"</b> บนการ์ด done</li>
+    <li><b>ตั้งชื่อไฟล์ตาม title ของเว็บ</b> — ปุ่มดาวน์โหลดบนแถบเครื่องมือส่ง <code>document.title</code> ให้ backend แล้วไฟล์ที่เซฟจะใช้ชื่อหน้าเว็บ (sanitize อักขระต้องห้ามของ Windows แล้ว) แทน <code>output [output].mp4</code> — ใช้ได้กับลิงก์สตรีมโดยตรง, m3u8/mpd และกรณี fallback จากหน้า player ด้วย</li>
+    <li><b>ตรวจชื่อไฟล์ซ้ำ</b> — ถ้ามีไฟล์ชื่อเดียวกันอยู่แล้ว เซฟเป็น <code>ชื่อ (2).mp4</code>, <code>(3)</code>, … แบบเดียวกับเบราว์เซอร์ (yt-dlp <code>--no-overwrites</code> จะคงอยู่ แต่เราคำนวณชื่อว่างให้ก่อนเริ่มงาน)</li>
+    <li><b>ปุ่ม "🧹 ล้างรายการ"</b> ในแท็บดาวน์โหลดของ Control Center — ลบการ์ดที่เสร็จ/ผิดพลาด/ยกเลิกแล้วออกจากรายการ (งานที่กำลังดาวน์โหลดไม่ถูกแตะ, ไฟล์บนดิสก์ไม่ถูกลบ) และแท็บ "วิดีโอที่ตรวจพบ" ล้างได้จริงทั้งสองหน้าต่างแล้ว</li>
+    <li><b>ปุ่ม "📂 โฟลเดอร์"</b> บนการ์ด done — เปิดโฟลเดอร์ปลายทางของงานนั้น ๆ (คู่กับปุ่ม "เปิดไฟล์")</li>
   </ul>
   <h3>Android v1.1.6 (versionCode 6)</h3>
   <ul>
-    <li>ไฟล์จากเอนจิน yt-dlp ตั้งชื่อตามหน้าเว็บ + dedupe · แจ้งเตือนเสร็จ <b>แตะเปิดไฟล์ได้เลย</b> ·
-        ปุ่ม "ล้างรายการ" ในชีต 🎬</li>
+    <li>ไฟล์จากเอนจิน yt-dlp ตั้งชื่อตามหน้าเว็บ + dedupe <code>name (2).mp4</code> เช่นเดียวกับ desktop (parity)</li>
+    <li>แจ้งเตือนเมื่อดาวน์โหลดสตรีมเสร็จ <b>แตะเปิดไฟล์ได้เลย</b> (มีปุ่ม "เปิด") ผ่าน content URI จาก MediaStore</li>
+    <li>ปุ่ม "ล้างรายการ" ในชีต 🎬 พบวิดีโอ — เคลียร์รายการวิดีโอที่ตรวจพบของเซสชัน [1.1.6]: https://github.com/NarDecH/VDO_Download_APK/releases/tag/v1.1.6</li>
   </ul>
 </div>
-<div class="dot" style="top:150px"></div>
 <div class="release">
   <div class="vhead">
     <span class="vtag">v1.1.5</span>
     <span class="vdate">29 กันยายน 2026</span>
   </div>
-  <h3>แก้ไข <span class="en">Fixed</span> — Desktop</h3>
+  <h3>แก้ไข (Fixed) — Desktop: การ์ด "done" แสดง 0.0%</h3>
   <ul>
-    <li>การ์ด "done" แสดง 0.0% — งานที่ไม่รายงานขนาดรวม จบแล้วแอปอ่านขนาดไฟล์จริงจากดิสก์
-        มาเติม <code>total</code>/<code>downloaded</code> + percent = 100%</li>
+    <li>งานที่โหลดผ่าน HLS/DASH/manifest บางตัวไม่เคยรายงานขนาดรวม — เมื่อจบแล้วแอปจะ<b>อ่านขนาดไฟล์ จริงจากดิสก์</b> มาเติมทั้ง <code>total</code>/<code>downloaded</code> และตั้ง percent = 100% ทำให้การ์ด done แสดงความคืบหน้าและขนาดไฟล์จริง (แทน 0.0% · — / —)</li>
   </ul>
-  <h3>เพิ่มใหม่ <span class="en">Added</span></h3>
+  <h3>เพิ่มใหม่ (Added)</h3>
   <ul>
-    <li><b>fallback รองรับ player แบบ obfuscated</b> — สแกน <code>atob("...")</code>/base64 blob ในหน้าเว็บ
-        หา media URL (unit test <code>page_fallback_obfuscated</code>)</li>
-    <li><b>Android</b>: เอนจินคืน "Unsupported URL" → เปิดหน้านั้นใน WebView อัตโนมัติ (parity desktop v1.1.4)</li>
+    <li><b>fallback รองรับ player แบบ obfuscated</b> — สแกน <code>atob("...")</code> / base64 blob ในหน้าเว็บ ถอดรหัสแล้วหา media URL ข้างใน (unit test <code>page_fallback_obfuscated</code>)</li>
+    <li><b>Android v1.1.5 (versionCode 5)</b>: เมื่อเอนจินคืน "Unsupported URL" แอปจะ<b>เปิดหน้านั้นใน WebView ให้อัตโนมัติ</b> — เล่นวิดีโอรอสักครู่แล้วแตะ 🎬 พบวิดีโอ เพื่อดาวน์โหลด (parity กับ desktop v1.1.4) [1.1.5]: https://github.com/NarDecH/VDO_Download_APK/releases/tag/v1.1.5</li>
   </ul>
 </div>
-<div class="dot" style="top:150px"></div>
 <div class="release">
   <div class="vhead">
     <span class="vtag">v1.1.4</span>
     <span class="vdate">29 กันยายน 2026</span>
   </div>
-  <h3>เพิ่มใหม่ <span class="en">Added</span> — Desktop: fallback ชั้นที่ 3</h3>
+  <h3>เพิ่มใหม่ (Added) — Desktop: fallback ชั้นที่ 3</h3>
   <ul>
-    <li><b>ปุ่ม "🌐 เปิดหน้านี้ในเบราว์เซอร์"</b> ในการ์ดดาวน์โหลดที่ error เป็น Unsupported URL —
-        คลิกเดียวเปิดหน้านั้นในเบราว์เซอร์ของแอป เล่นวิดีโอรอสักครู่ แล้วกดปุ่มดาวน์โหลด
-        (ตัวตรวจจับ 4 ชั้นจะคว้า URL จริงขณะวิดีโอเล่น)</li>
-    <li>ปรับข้อความ error ให้สอดคล้องกับ flow ใหม่</li>
+    <li><b>ปุ่ม "🌐 เปิดหน้านี้ในเบราว์เซอร์"</b> ในการ์ดดาวน์โหลดที่ error เป็น Unsupported URL — คลิกเดียวเปิดหน้านั้นในหน้าต่างเบราว์เซอร์ของแอป เล่นวิดีโอรอสักครู่ แล้วกดปุ่มดาวน์โหลด บนแถบเครื่องมือ (ตัวตรวจจับ 4 ชั้นจะคว้า URL จริงขณะวิดีโอเล่น — แม่นกว่าการสแกน HTML แบบ static เมื่อหน้าโหลดสตรีมด้วย JS หลายชั้น)</li>
+    <li>ปรับข้อความ error ให้สอดคล้องกับ flow ใหม่ (fallback อัตโนมัติ → ปุ่มเปิดหน้า) [1.1.4]: https://github.com/NarDecH/VDO_Download_APK/releases/tag/v1.1.4</li>
   </ul>
 </div>
-<div class="dot" style="top:150px"></div>
 <div class="release">
   <div class="vhead">
     <span class="vtag">v1.1.3</span>
     <span class="vdate">29 กันยายน 2026</span>
   </div>
-  <h3>แก้ไข <span class="en">Fixed</span> — Desktop</h3>
+  <h3>แก้ไข (Fixed) — Desktop</h3>
   <ul>
-    <li><b>ffprobe หายจาก engine bundle</b> — <code>ensure_ffmpeg</code> ดึง ffmpeg + ffprobe มาพร้อมกัน
-        และ <code>ffmpeg_path()</code> นับเฉพาะเมื่อมีครบทั้งคู่ (แก้ "Postprocessing: Conversion failed!")</li>
-    <li>fallback ครอบ "Postprocessing" error — หน้า player ที่ชี้ m3u8/mpd จะ retry กับ candidate ใหม่</li>
-    <li>unit test ใหม่: <code>page_fallback_scanner</code> (regex ตามโครงสร้างหน้า player จริง)</li>
+    <li><b>ffprobe หายจาก engine bundle</b> — ตอนนี้ <code>ensure_ffmpeg</code> ดึง <b>ffmpeg + ffprobe</b> มาพร้อมกัน และ <code>ffmpeg_path()</code> นับเฉพาะเมื่อมีครบทั้งคู่ (yt-dlp ใช้ ffprobe ตอน HLS/DASH ผ่าน generic extractor — ไม่มีแล้วเจอ "Postprocessing: Conversion failed!") ผู้ใช้เดิมที่มี ffmpeg ค้างไว้จะได้ ffprobe เติมให้อัตโนมัติ</li>
+    <li><b>fallback ครอบ "Postprocessing" error ด้วย</b> — หน้า player ที่ชี้ m3u8/mpd จะ retry กับ candidate ใหม่ แทนการจบด้วย error (ประสบการณ์จริงจาก merrylion2.com player.html)</li>
+    <li><b>ยืนยัน end-to-end กับสถานการณ์จริง</b>: หน้า player ที่สร้างสตรีมใน JS → fallback จับ m3u8 → โหลด HLS + merge ด้วย ffmpeg/ffprobe → ได้ไฟล์ mp4 สมบูรณ์</li>
+    <li><b>unit test ใหม่</b>: <code>page_fallback_scanner</code> — ทดสอบ regex ตามโครงสร้างหน้า player จริง (รวมอยู่ใน CI) [1.1.3]: https://github.com/NarDecH/VDO_Download_APK/releases/tag/v1.1.3</li>
   </ul>
 </div>
-<div class="dot" style="top:150px"></div>
 <div class="release">
   <div class="vhead">
     <span class="vtag">v1.1.2</span>
     <span class="vdate">29 กันยายน 2026</span>
   </div>
-  <h3>แก้ไข <span class="en">Fixed</span> — Desktop: "Unsupported URL" กับหน้า player</h3>
+  <h3>แก้ไข (Fixed) — Desktop: "Unsupported URL" กับหน้า player</h3>
   <ul>
-    <li>เมื่อ yt-dlp ไม่รู้จัก URL แอป<b>ดึงหน้า HTML มาสแกนเอง</b>: เจอลิงก์ media ซ่อนใน script/attribute →
-        ดาวน์โหลดต่อทันที (พร้อม Referer เดิม กัน hotlink protection), ไม่เจอแต่มี
-        <code>&lt;iframe&gt;/&lt;embed&gt;</code> → ลองกับ URL ของ embed แทน</li>
-    <li>error เข้าใจง่ายใน Control Center — "Unsupported URL" กลายเป็นคำแนะนำภาษาไทย พร้อม hover ดู error ดิบ</li>
+    <li><b>วางลิงก์หน้า player (เช่น <code>player.html</code>) แล้วโหลดไม่ได้</b> — ตอนนี้เมื่อ yt-dlp ไม่รู้จัก URL แอปจะ<b>ดึงหน้า HTML มาสแกนเอง</b>: เจอลิงก์ media (m3u8/mpd/mp4/webm) ซ่อนใน script/attribute → ดาวน์โหลดต่อทันที (พร้อม Referer ของหน้าเดิม ช่วยเรื่อง hotlink protection), ถ้าไม่เจอแต่มี <code>&lt;iframe&gt;/&lt;embed&gt;</code> → ลองกับ URL ของ embed แทน</li>
+    <li><b>error แบบเข้าใจง่ายใน Control Center</b> — "Unsupported URL" ถูกแปลงเป็นคำแนะนำภาษาไทย (เปิดหน้าในเบราว์เซอร์ของแอปแล้วกดปุ่มดาวน์โหลดบนแถบเครื่องมือ) พร้อม hover ดู error ดิบได้</li>
+    <li>ทดสอบ end-to-end จริง: หน้า player จำลองที่ซ่อน mp4 ใน script → fallback ดาวน์โหลดสำเร็จ [1.1.2]: https://github.com/NarDecH/VDO_Download_APK/releases/tag/v1.1.2</li>
   </ul>
 </div>
-<div class="dot" style="top:150px"></div>
 <div class="release">
   <div class="vhead">
     <span class="vtag">v1.1.1</span>
     <span class="vdate">29 กันยายน 2026</span>
   </div>
-  <h3>เพิ่มใหม่ <span class="en">Added</span></h3>
+  <h3>เพิ่มใหม่ (Added)</h3>
   <ul>
-    <li><b>แยก APK ตามสถาปัตยกรรม (ABI splits)</b> — arm64-v8a / armeabi-v7a / x86_64 + universal
-        ลดขนาดที่ผู้ใช้ดาวน์โหลดเหลือ ~1/3</li>
-    <li><b>E2E HLS บน emulator ใน CI</b> — ffmpeg ใน runner สร้าง m3u8 จริง → yt-dlp บนอุปกรณ์ดาวน์โหลด +
-        รวมไฟล์จริง (<code>StreamEngineTest</code>)</li>
-    <li>dependabot: androidx.appcompat 1.8.0 · gradle-wrapper 9.8.0</li>
+    <li><b>แยก APK ตามสถาปัตยกรรม (ABI splits)</b> — arm64-v8a / armeabi-v7a / x86_64 + universal ลดขนาดไฟล์ที่ผู้ใช้ดาวน์โหลดเหลือ ~1/3 ของ universal (yt-dlp + ffmpeg เป็น native lib ใหญ่) CI แนบทุกตัวลง release พร้อม checksum รวม</li>
+    <li><b>E2E HLS บน emulator ใน CI</b> — ffmpeg ใน runner สร้าง m3u8 จริง → เสิร์ฟผ่าน loopback HTTP → yt-dlp บนอุปกรณ์ดาวน์โหลด + รวมไฟล์จริง (<code>StreamEngineTest</code>) ปิดขั้น 5 ของแผนแบบอัตโนมัติ</li>
+  </ul>
+  <h3>เพิ่มใหม่ (Added) — รวมจาก dependabot</h3>
+  <ul>
+    <li>androidx.appcompat 1.8.0 (#4) · gradle-wrapper 9.8.0 (#10) [1.1.1]: https://github.com/NarDecH/VDO_Download_APK/releases/tag/v1.1.1</li>
   </ul>
 </div>
-<div class="dot" style="top:150px"></div>
 <div class="release">
   <div class="vhead">
     <span class="vtag">v1.1.0</span>
     <span class="vdate">29 กันยายน 2026</span>
   </div>
-  <h3>เพิ่มใหม่ <span class="en">Added</span> — Android v1.1.0 (versionCode 3): HLS/DASH ในตัว</h3>
+  <h3>เพิ่มใหม่ (Added) — Android v1.1.0 (versionCode 3): HLS/DASH ในตัว</h3>
   <ul>
-    <li><b>เอนจิน yt-dlp บนอุปกรณ์</b> — youtubedl-android (library + ffmpeg) v0.17.3 และ
-        <b>StreamDownloadService</b> — foreground service ดาวน์โหลด m3u8/mpd พร้อม notification % + ปุ่มยกเลิก,
-        publish ไฟล์เข้า MediaStore Downloads/VDOGrabber</li>
-    <li><b>tryDownload เลือกเอนจินอัตโนมัติ</b> — ไฟล์ตรง → DownloadManager, สตรีม/หน้าเว็บ → yt-dlp engine</li>
-    <li>ปุ่มบำรุงรักษาเอนจินในหน้า Logs (ตรวจเวอร์ชัน / อัปเดต) + JVM tests: <code>StreamArgsTest</code></li>
+    <li><b>เอนจิน yt-dlp บนอุปกรณ์</b> — <code>io.github.junkfood02.youtubedl-android</code> (library + ffmpeg) v0.17.3 (พิกัด/เวอร์ชันเดียวกับที่ Seal ใช้, ตรวจ artifacts บน Maven Central แล้ว)</li>
+    <li><b>StreamDownloadService</b> — foreground service (dataSync) ดาวน์โหลด m3u8/mpd/หน้าเว็บที่ yt-dlp รองรับ พร้อม notification แสดง % + ปุ่มยกเลิก (destroyProcessById) และ publish ไฟล์เข้า MediaStore Downloads/VDOGrabber</li>
+    <li><b>tryDownload เลือกเอนจินอัตโนมัติ</b> — ไฟล์ตรง → DownloadManager เดิม, สตรีม/หน้าเว็บ → yt-dlp engine (ลบ dialog "ใช้เดสก์ท็อป" เดิม)</li>
+    <li>เพิ่มสิทธิ์ <code>FOREGROUND_SERVICE</code> + <code>FOREGROUND_SERVICE_DATA_SYNC</code> และประกาศ service ใน manifest</li>
+    <li>JVM tests ใหม่: <code>StreamArgsTest</code> (output template เดียวกับเดสก์ท็อป, MIME mapping, newest-file)</li>
+    <li><b>Engine init ตอนเปิดแอป</b> + <b>ปุ่มบำรุงรักษาเอนจิน</b> ในหน้า Logs (ตรวจเวอร์ชัน / อัปเดต yt-dlp ผ่าน <code>updateYoutubeDL</code>) — ขั้น 6 ของแผน</li>
+    <li>CI: gradle-wrapper 9.8.0 (dependabot #10, update-branch แล้ว CI ผ่าน + merge)</li>
+  </ul>
+  <h3>เดสก์ท็อป v1.1.0 (รีลีสเดียวกัน)</h3>
+  <ul>
+    <li>เลขเวอร์ชัน desktop ขยับเป็น 1.1.0 ให้ตรงกับ Android (APP_VERSION + Windows version resource) — ไม่มีการเปลี่ยนพฤติกรรม; rebuild ด้วย dependencies ใหม่ตาม dependabot floors</li>
+  </ul>
+  <h3>เอกสาร <span class="en">Docs</span></h3>
+  <ul>
+    <li>ตรวจทาน plan-android-hls.md: ยืนยันขั้น 1–3 + 6 ทำแล้วบนโค้ด, เหลือขั้น 5 (ทดสอบบนอุปกรณ์จริง) เป็นลำดับถัดไป</li>
+  </ul>
+  <h3>เพิ่มใหม่ (Added)</h3>
+  <ul>
+    <li>ไดอะแกรม pipeline การตรวจจับ 4 ชั้น (<code>docs/assets/detection-pipeline.svg</code>) พร้อมหัวข้อ "ตรวจจับวิดีโออย่างไร" ใน README หลักของ repo</li>
+    <li>แผนฟีเจอร์ HLS/DASH บน Android ด้วย youtubedl-android ([docs/plan-android-hls.md](plan-android-hls.md))</li>
+  </ul>
+  <h3>บำรุงรักษา (Maintenance) — CI / Repo</h3>
+  <ul>
+    <li><b>Branch protection บน main</b>: ต้องผ่าน check <code>selftest</code> (desktop) และ <code>build</code> (Android) ก่อน merge เสมอ (strict)</li>
+    <li><b>Dependabot</b> สำหรับ pip / gradle / github-actions (รายสัปดาห์) — actions จะไม่ค้างเก่าอีก</li>
   </ul>
 </div>
-<div class="dot" style="top:150px"></div>
 <div class="release">
   <div class="vhead">
     <span class="vtag">v1.0.1</span>
     <span class="vdate">29 กันยายน 2026</span>
   </div>
-
-  <h3>เพิ่มใหม่ <span class="en">Added</span></h3>
+  <h3>เพิ่มใหม่ (Added) — Android v1.0.1 (versionCode 2)</h3>
   <ul>
-    <li><b>Android v1.0.1</b> — ตรวจหาวิดีโอใน iframe แบบเดียวกับเดสก์ท็อป
-        (same-origin/srcdoc สแกนลึก · cross-origin embed player รายงาน URL)
-        + ปุ่ม "🌐 เปิดหน้า embed" ในรายการวิดีโอ</li>
-    <li><b>CI เดสก์ท็อป</b> — รัน selftest บน Windows runner ทุก push/PR และแนบ
-        <code>VDOGrabber-*-windows-x64.exe</code> + SHA256 ลง release อัตโนมัติเมื่อแท็ก (คู่กับ APK)</li>
+    <li><b>ตรวจหาวิดีโอใน iframe แบบเดียวกับเดสก์ท็อป</b> — Detector.kt เพิ่ม <code>scanIframes()</code>: same-origin/srcdoc ลงไปสแกนข้างในจริง, cross-origin embed player รายงาน URL เป็น kind <code>embed</code></li>
+    <li><b>ปุ่ม "🌐 เปิดหน้า embed"</b> ใน bottom sheet ของรายการ embed — เปิดหน้า embed เป็นหน้าหลัก แล้วตัวตรวจจับสแกนวิดีโอในหน้านั้นต่ออัตโนมัติ (แบบเดียวกับ toolbar เดสก์ท็อป)</li>
+    <li>รายการ embed เพิ่มจาก <code>&lt;embed&gt;</code> / <code>&lt;object&gt;</code> player</li>
   </ul>
-
-  <h3>แก้ไข <span class="en">Fixed</span></h3>
+  <h3>เพิ่มใหม่ (Added) — CI เดสก์ท็อป</h3>
   <ul>
-    <li>Windows version resource (<code>filevers</code>/<code>prodvers</code>) ให้ตรงกับ 1.0.1</li>
+    <li>Workflow ใหม่ <code>.github/workflows/desktop.yml</code>: รัน <code>python app/main.py --selftest</code> บน Windows runner ทุก push/PR ที่แตะ <code>app/**</code> หรือ <code>scripts/build_exe.py</code> — และแนบ <code>VDOGrabber.exe</code> + SHA256 ลง release เมื่อ tag <code>v*</code> (คู่กับ workflow ฝั่ง Android)</li>
   </ul>
-
-  <h3>บำรุงรักษา <span class="en">Maintenance</span></h3>
+  <h3>แก้ไข (Fixed) — ส่วนขยาย Chrome v1.1.1</h3>
   <ul>
-    <li>MediaStore เป็น LRU จริงทั้งสองแพลตฟอร์ม + <code>DownloadManager</code> prune ประวัติงานเก่า (กัน memory โตในเซสชันยาว)</li>
-    <li>selftest เพิ่มขั้น <code>pair_sync</code> — บังคับว่า detector คู่ (desktop <code>DETECT_JS</code> ↔ Android <code>Detector.kt</code>)
-        สังเคราะห์ JS ถูกต้องและมี feature markers ตรงกันเสมอ</li>
-    <li>ลบไฟล์ขยะ <code>watch_fixed.py</code> และ <code>WATCHDOG_JS</code> ที่ไม่มีที่ใช้แล้ว</li>
+    <li><b>content.js  hardened กัน uncaught error บนเว็บจริง</b> (รายงาน <code>content.js:180 (anonymous function)</code>): 1. ทุก <code>chrome.runtime.*</code> call ถูก guard ด้วย <code>extAlive()</code> — กรณี <b>reload/อัปเดต extension แล้วสคริปต์เก่ายังรันค้าง</b> ในแท็บที่เปิดอยู่ ("Extension context invalidated") จะแจ้งเตือนให้กด F5 แทนที่จะพัง 2. <b>UI mount ทนเอกสารพิเศษ</b> (XML/PDF/doctype แปลก) ที่ <code>attachShadow</code> ทำไม่ได้ — detection ยังทำงาน แม้แผงไม่ขึ้น และ <code>ensureUi()</code> พยายาม mount ใหม่ทุก 3 วินาที (กัน SPA ลบ host ทิ้ง) 3. <b>คัดลอกลิงก์บนเว็บ http</b> ที่ไม่มี <code>navigator.clipboard</code> — fallback ไป <code>execCommand("copy")</code></li>
   </ul>
-</div>
-<div class="dot" style="top:150px"></div>
-<div class="release">
-  <div class="vhead">
-    <span class="vtag" style="background:#1f2c52">Ext v1.1.2</span>
-    <span class="vtag-latest" style="background:#78350f;color:#fcd34d">แนบ release แล้ว</span>
-    <span class="vdate">แก้ "Failed - Network error" กับวิดีโอ blob:/MSE</span>
-  </div>
-  <h3>แก้ไข <span class="en">Fixed</span></h3>
+  <h3>เพิ่มใหม่ (Added) — Extension 1.1.2</h3>
   <ul>
-    <li><b>3 ชั้นสาเหตุของ "Failed - Network error"</b> ถูกปิดหมด:
-        ① <code>chrome.downloads</code> ห้ามส่ง header <code>Referer</code> (โค้ดเดิมใส่ → พังทุกเส้นทาง)
-        ② เส้นทางสำรองเดิมส่ง <b>data: URL ยักษ์</b> ที่ Chrome ดาวน์โหลดไม่ได้ → เปลี่ยนเป็นประกอบ Blob
-        ใน offscreen document (สตรีม chunk 4MB, cap 800MB)
-        ③ ดาวน์โหลดที่เริ่มแล้วโดน kill ถูกเฝ้าด้วย <code>downloads.onChanged</code> แล้วสลับ fallback อัตโนมัติ</li>
-    <li><b>player2u.com ใช้ MSE stream</b> (ไม่ใช่ File blob) — เพิ่ม <b>MSE capture</b>: hook
-        <code>MediaSource.appendBuffer</code> เก็บทุก chunk ที่เล่นแล้วประกอบเป็นไฟล์ใหม่</li>
-    <li>ล้างรายการวิดีโอเก่าเมื่อ navigate ใหม่ (blob: URL ตายเมื่อเปลี่ยนหน้า) · readBlob มี XHR fallback</li>
+    <li><b>ปุ่ม "🌐 เปิดหน้าเว็บ" บนรายการ iframe embed</b> (ทั้ง extension panel และ desktop toolbar) — เปิดหน้า embed นั้นเป็นหน้าหลักแล้วระบบสแกนวิดีโอในหน้าต่ออัตโนมัติ (navigate แบบ in-page ไม่ผ่าน callback จึงไม่มี TypeError)</li>
   </ul>
-  <h3>ทดสอบ <span class="en">Tests</span></h3>
+  <h3>เพิ่มใหม่ (Added) — Desktop 1.0.1 + Extension 1.1.0</h3>
   <ul>
-    <li><b>E2E 20 ข้อ</b> (headless Chrome for Testing + CDP): direct blob/http · force-fallback
-        ผ่าน offscreen assembler · MSE capture ด้วย fMP4 จริง — <b>ทุกข้อตรวจ SHA256 เทียบไบต์ต้นฉบับ</b></li>
-    <li>แนบ <code>VDOGrabber-chrome-extension-1.1.0.zip</code> ใน release พร้อม checksum ใหม่</li>
+    <li><b>ตรวจหาวิดีโอจาก iframe</b> (ปุ่ม 🔍 ตรวจหาวิดีโอ):</li>
+    <ul>
+    <li>iframe ต้นกำเนิดเดียวกัน / srcdoc → ลงไปสแกนข้างในจริง (<code>&lt;video&gt;</code>, ลิงก์สื่อ, resource timing ของ frame)</li>
+    <li>iframe ต่าง origin (embed player อย่าง player2u/dood/streamtape) → เสนอ <b>URL ของ embed</b> เป็นตัวเลือกดาวน์โหลด แล้วให้ yt-dlp สกัดวิดีโอ (desktop) — ข้อจำกัดของ same-origin policy ทำให้เข้าถึงข้างในไม่ได้โดยตรง</li>
+    <li>Extension: แผงของหน้าแม่รวมรายการจาก <b>ทุก frame</b> + native sniffer เข้าด้วยกัน</li>
+    <li>ทดสอบ: selftest เพิ่ม iframe cross-origin + srcdoc (ผ่านครบ 4 เช็ค) · E2E extension เพิ่มเป็น 18 ข้อ (คลิกระบุด้วย URL + รอไฟล์ด้วย SHA256 ที่คาดหวัง กันรายการข้ามเฟสปนกัน)</li>
+    </ul>
   </ul>
-</div>
-<div class="dot" style="top:150px"></div>
-<div class="release">
-  <div class="vhead">
-    <span class="vtag" style="background:#1f2c52">Unreleased</span>
-    <span class="vtag-latest" style="background:#78350f;color:#fcd34d">COMING</span>
-    <span class="vdate">ส่วนขยาย Chrome — แนบใน release v1.0.0 แล้ว</span>
-  </div>
-  <h3>เพิ่มใหม่ <span class="en">Added</span></h3>
+  <h3>แก้ไข (Fixed) — Desktop v1.0.1</h3>
   <ul>
-    <li><b>ส่วนขยาย Chrome (MV3)</b> — ปุ่มลอย + แผงรายการวิดีโอในทุกหน้าเว็บ, ตรวจจับ 4 ชั้น
-        (DOM scan · hook fetch/XHR ใน MAIN world · resource timing · webRequest observer),
-        popup ต่อแท็บพร้อม logs และท่อดาวน์โหลดหลายชั้น: direct → blob: ตรง → อ่าน bytes ในหน้า
-        → MSE capture (ดัก <code>MediaSource.appendBuffer</code> แล้วประกอบไฟล์)</li>
-    <li><b>ทดสอบ E2E ด้วย Chrome จริง</b> (Chrome for Testing + CDP) กับหน้าจำลองกลไก
-        <code>blob:</code> ของ player2u.com — ผ่าน 12/12 รวมถึงไฟล์ที่ดาวน์โหลดจาก blob มี
-        SHA256 ตรงกับต้นฉบับทุกไบต์</li>
-    <li>แนบ <code>VDOGrabber-chrome-extension-1.0.0.zip</code> ใน release พร้อม checksum</li>
+    <li><b>TypeError spam ตอนพิมพ์ URL / กดย้อน-รีโหลดในแถบเครื่องมือ</b> (<code>returnValuesCallbacks … is not a function</code>) — สาเหตุ: pywebview ส่งค่ากลับให้ JS callback หลัง method จบ แต่ <code>api.navigate</code> เองก็ navigate หน้านั้นทันที ทำให้หน้าเว็บ (และ callback) หายไปก่อนการส่งมอบ แก้ 2 ชั้น: 1. แถบเครื่องมือ navigate ในหน้าเองด้วย JS (<code>location.href</code> / <code>history</code>) ไม่ผ่าน Python อีกต่อไป 2. <code>api.navigate</code> (สำหรับผู้เรียกอื่น) หน่วงโหลด 80ms ให้ callback ส่งมอบก่อน</li>
+    <li>ปุ่ม ⚙️ ตอนนี้ <code>restore()</code> + <code>show()</code> Control Center จริงๆ — หน้าต่างที่เปิดค้างไว้จะโผล่มาหน้าสุด ไม่ต้องกดรัว</li>
+    <li>แก้ Windows version resource (<code>filevers</code>/<code>prodvers</code> ใน <code>scripts/version_info.txt</code>) ให้ตรงกับ 1.0.1</li>
+    <li>ทดสอบ regression ใหม่: <code>scripts/test_navigate_fix.py</code> (ซ่อนหน้าต่าง, ยิงทั้งสอง call style, ตรวจว่า stderr สะอาด) — ผ่านทั้งหมด, <code>--selftest</code> ยังผ่าน, exe 1.0.1 ผ่าน selftest ใน frozen mode</li>
+  </ul>
+  <h3>แก้ไข (Fixed) — ส่วนขยาย Chrome v1.1.0</h3>
+  <ul>
+    <li><b>"Failed - Network error" ที่เกิดกับวิดีโอแบบ blob: ได้รับการแก้ครบวงจร</b> — พบสาเหตุ 3 ชั้นจากการทดสอบ E2E และแก้ทั้งหมด: 1. <code>chrome.downloads.download</code> <b>ห้ามส่ง header <code>Referer</code></b> ("Unsafe request header name") — เดิมใส่ไปทำให้ดาวน์โหลดตรงพังทุกเส้นทาง 2. เส้นทางสำรองเดิมส่งไฟล์เป็น <b>data: URL ยักษ์</b> ซึ่ง Chrome ดาวน์โหลดไม่ได้เกินขนาดหนึ่ง — เปลี่ยนเป็นประกอบไฟล์เป็น Blob ใน <b>offscreen document</b> (reason: <code>BLOBS</code>) แล้วดาวน์โหลดผ่าน <code>blob:</code> URL ของ extension — สตรีม chunk ทีละ 4 MB ประหยัดหน่วยความจำ พร้อม cap 800 MB 3. ดาวน์โหลดที่ "เริ่มแล้วแต่โดน kill" (MSE blob → <code>NETWORK_FAILED</code>) ตอนนี้ถูกเฝ้าดูด้วย <code>downloads.onChanged</code> แล้ว<b>สลับไป fallback อัตโนมัติ</b> — ไม่ต้องกดซ้ำ</li>
+    <li><b>player2u.com ใช้ MSE stream</b> (ไม่ใช่ File blob) — โค้ดอ่าน blob ตรงไม่ผ่าน → ตอนนี้ fallback ไป <b>MSE capture</b>: hook <code>MediaSource.addSourceBuffer/appendBuffer</code> เก็บทุก chunk ที่เล่นแล้วประกอบเป็นไฟล์ใหม่ (ทดสอบกับ fMP4 จริง — bytes ตรงต้นฉบับ)</li>
+    <li><b>ล้างรายการวิดีโอเก่าเมื่อ navigate ใหม่</b> — blob: URL ตายเมื่อเปลี่ยนหน้า แผงไม่ควรเสนอลิงก์ตายอีก</li>
+    <li><code>readBlob</code> ใช้ XHR fallback เมื่อ fetch ไม่ตอบสนอง + รายงาน error ที่มีรายละเอียด (ชนิด response/สาเหตุ)</li>
+  </ul>
+  <h3>ทดสอบ (Tests)</h3>
+  <ul>
+    <li>E2E ขยายเป็น <b>20 ข้อ</b> (headless Chrome for Testing + CDP): direct blob/http, force-fallback (page blob read + page fetch) ผ่าน offscreen assembler, และ MSE capture ด้วย fMP4 จริง (init+segment ตัดจาก shaka-demo-assets พร้อม parse sidx) — ทุกข้อตรวจ SHA256 เทียบไบต์ต้นฉบับ</li>
+    <li>เพิ่ม debug bridge (page ↔ content ↔ SW) สำหรับอ่าน logs/downloads ระหว่างทดสอบ</li>
+  </ul>
+  <h3>บำรุงรักษา (Maintenance) — Repo</h3>
+  <ul>
+    <li>ลบ <code>watch_fixed.py</code> ที่ถูก track ไว้ทั้งที่มีเนื้อหาเพียงบรรทัดเดียว (ขยะจาก redirect ผิด)</li>
+    <li>ลบ <code>WATCHDOG_JS</code> ที่ไม่มีที่ใช้แล้วออกจาก <code>app/core/detector.py</code> (watchdog ทำงานฝั่ง Python)</li>
+    <li><b>แก้ memory growth ในเซสชันยาว</b>: MediaStore ทั้ง desktop และ Android ขยับเป็น LRU จริง (รายการเดิมที่พบซ้ำถูก touch ไปท้ายแทนการนิ่ง), <code>DownloadManager</code> เริ่ม prune ประวัติงานเก่า (เหลือ 200 รายการล่าสุด และคืน Job ที่จบแล้วออกจากหน่วยความจำ)</li>
+    <li><b>selftest เพิ่มขั้น <code>pair_sync</code></b> — ตรวจว่า <code>DETECT_JS</code> (desktop) และ <code>Detector.INJECT_JS</code> (Android) สังเคราะห์ JS ที่ถูกต้อง (<code>node --check</code> เมื่อมี Node.js / structural checks เมื่อไม่มี) และมี feature markers ตรงกัน (scanIframes, EMBED_RE, MEDIA_RE, embed kind) ทำให้กติกา "detector เป็นคู่" ใน AGENTS.md ถูกบังคับอัตโนมัติ ไม่ต้องรอล้ำ CI ฝั่ง Android มาเจอทีหลัง</li>
   </ul>
 </div>
-<div class="dot" style="top:150px"></div>
 <div class="release">
   <div class="vhead">
     <span class="vtag">v1.0.0</span>
     <span class="vdate">29 กันยายน 2026</span>
-    <span style="flex:1"></span>
-    <a class="vtag" style="background:var(--grn);font-size:13px;text-decoration:none" href="index.html">⬇ ดาวน์โหลด</a>
   </div>
-
-  <h3>เพิ่มใหม่ <span class="en">Added</span></h3>
+  <h3>เพิ่มใหม่ (Added)</h3>
   <ul>
-    <li><b>Windows Desktop (VDOGrabber.exe)</b> — เบราว์เซอร์ในตัว (Edge WebView2) เปิดหน้าเว็บใดก็ได้
-        พร้อมแถบเครื่องมือฉีดในหน้า: ตรวจหาวิดีโอ, รายการวิดีโอที่พบ, ปุ่มดาวน์โหลด</li>
-    <li><b>ตรวจจับวิดีโอ 3 ชั้น</b> — DOM scan (<code>&lt;video&gt;</code>, og:video, JSON-LD, ลิงก์สื่อ) ·
-        hook <code>fetch</code>/<code>XMLHttpRequest</code> จับ m3u8/mpd/mp4 · performance resource-timing</li>
-    <li><b>เอนจิน yt-dlp</b> (bundle ใน exe + อัปเดตตัวเองได้) และ <b>ffmpeg</b> ดาวน์โหลดอัตโนมัติครั้งแรกเมื่อเจอ HLS/DASH</li>
-    <li><b>เลือกรูปแบบ/คุณภาพ</b> — probe ด้วย <code>yt-dlp -J</code> แสดง resolution / ขนาด / tbr ต่อรายการ</li>
-    <li><b>ระบบ log ละเอียด 3 ไฟล์</b> — <code>app.log</code> (RotatingFileHandler 5MB×5),
-        <code>downloads.log</code> (yt-dlp ทุกบรรทัด), <code>events.jsonl</code> (structured) +
-        ตัวอ่าน log ใน Control Center + Export diagnostics (.zip) + crash.log</li>
-    <li><b>Control Center</b> — แท็บดาวน์โหลด (คิว/ความคืบหน้า/ยกเลิก/เปิดไฟล์), วิดีโอที่ตรวจพบ, Logs, ตั้งค่า, เกี่ยวกับ</li>
-    <li><b>โหมด <code>--selftest</code></b> — ทดสอบ headless ครบวงจร: engine, detection JS ใน webview จริง,
-        ดาวน์โหลดไฟล์จริงผ่าน local media server (ใช้ใน CI/หลังแพ็ก exe)</li>
-    <li><b>แพ็กไฟล์เดียวด้วย PyInstaller</b> — พร้อมไอคอน (.ico หลายขนาด) และ version resource — ผู้ใช้ไม่ต้องติดตั้ง Python</li>
-    <li><b>แอป Android (Kotlin)</b> — WebView browser, ตรวจจับวิดีโอฉบับเดียวกัน + sniff ระดับ native
-        (<code>shouldInterceptRequest</code>), ดาวน์โหลดผ่าน DownloadManager ลง Downloads/VDOGrabber,
-        ตัวอ่าน log ในแอป, รับลิงก์ที่แชร์เข้ามา</li>
-    <li><b>GitHub Actions workflow</b> — ปั่น APK ทุก push/PR และแนบ release พร้อม SHA256 + อัปเดต checksums.txt เมื่อแท็ก</li>
-    <li><b>หน้าเว็บดาวน์โหลดบน GitHub Pages</b> — ดึง release ล่าสุดจาก GitHub API อัตโนมัติ
-        พร้อมปุ่มดาวน์โหลดและ checksum ที่ก๊อปได้</li>
-    <li>เอกสาร md + html ครบชุด (README / RESEARCH / CHANGELOG) พร้อมไดอะแกรม SVG และสกรีนช็อต</li>
-    <li><b>AGENT.md</b> — คู่มือสำหรับ AI agent/ผู้ดูแล: แผนที่ repo, กติกา, ขั้นตอน release, เคล็ดลับดีบัก</li>
+    <li><b>Windows Desktop app (VDOGrabber.exe)</b> — เบราว์เซอร์ในตัว (Edge WebView2) เปิดหน้าเว็บใดก็ได้ พร้อมแถบเครื่องมือฉีดในหน้า: ปุ่มตรวจหาวิดีโอ, รายการวิดีโอที่พบ, ปุ่มดาวน์โหลด</li>
+    <li><b>ตรวจจับวิดีโอ 3 ชั้น</b> — DOM scan (<code>&lt;video&gt;/&lt;source&gt;</code>, og:video, JSON-LD, ลิงก์สื่อ), hook <code>fetch</code>/<code>XMLHttpRequest</code> จับ m3u8/mpd/mp4, และ performance resource-timing</li>
+    <li><b>เอนจินดาวน์โหลด yt-dlp</b> (bundle ใน exe, อัปเดตตัวเองได้) + <b>ffmpeg</b> ดาวน์โหลดอัตโนมัติเมื่อเจอ HLS/DASH</li>
+    <li><b>เลือกรูปแบบ/คุณภาพ</b> — probe ด้วย <code>yt-dlp -J</code> แสดง resolution/ขนาด/tbr ต่อรายการ</li>
+    <li><b>ระบบ log ละเอียด</b> — <code>app.log</code> (RotatingFileHandler 5MB×5), <code>downloads.log</code> (yt-dlp ทุกบรรทัด), <code>events.jsonl</code> (structured), viewer ใน Control Center, เปิดโฟลเดอร์ log, Export diagnostics (.zip)</li>
+    <li><b>Control Center</b> — แท็บดาวน์โหลด (คิว/ความคืบหน้า/ยกเลิก), วิดีโอที่ตรวจพบ, Logs, ตั้งค่า, เกี่ยวกับ</li>
+    <li><b>โหมด --selftest</b> — ทดสอบ headless ครบวงจร (engine + detection JS + ดาวน์โหลดจริงผ่าน local server)</li>
+    <li><b>แพ็กไฟล์เดียวด้วย PyInstaller</b> — พร้อมไอคอนและ version resource, ไม่ต้องติดตั้ง Python</li>
+    <li><b>แอป Android (Kotlin)</b> — WebView browser, ตรวจจับวิดีโอแบบเดียวกัน + sniff ระดับ native (<code>shouldInterceptRequest</code>), ดาวน์โหลดผ่าน DownloadManager, ตัวอ่าน log ในแอป</li>
+    <li><b>GitHub Actions workflow</b> ปั่น APK อัตโนมัติ และแนบ release พร้อม SHA256</li>
+    <li><b>หน้าเว็บดาวน์โหลดบน GitHub Pages</b> — ดึง release ล่าสุดจาก GitHub API อัตโนมัติ พร้อมปุ่มดาวน์โหลดและ checksum ที่ก๊อปได้</li>
+    <li>เอกสารครบชุด md + html: README, RESEARCH (วิเคราะห์ส่วนขยายต้นแบบ), CHANGELOG พร้อมไดอะแกรมและสกรีนช็อต</li>
+    <li>AGENT.md สำหรับผู้ดูแล/AI ที่มาทำงานต่อใน repo</li>
   </ul>
-
-  <div class="warn"><b>ข้อจำกัดที่ทราบ (Known issues):</b> ไม่รองรับ DRM; เนื้อหาหลังล็อกอินบางประเภทใช้ไม่ได้
-  (ไม่มี cookie profile) · Android ยังไม่รวมไฟล์ HLS/DASH — แนะนำใช้เดสก์ท็อป (roadmap: ฝัง youtubedl-android) ·
-  โฟลเดอร์ <code>code/</code> (ส่วนขยายต้นแบบที่ minify) ถูก gitignore — มีแต่ในเครื่องผู้พัฒนา</div>
+  <h3>ข้อจำกัดที่ทราบ (Known issues)</h3>
+  <ul>
+    <li>ไม่รองรับ DRM; เนื้อหาหลังล็อกอินบางประเภทใช้ไม่ได้ (ไม่มี cookie profile)</li>
+    <li>Android ยังไม่รวมไฟล์ HLS/DASH — แนะนำใช้เดสก์ท็อป (roadmap: ฝัง youtubedl-android)</li>
+    <li>ไฟล์ <code>code/</code> (ส่วนขยายต้นแบบที่ minify) ถูก <code>.gitignore</code> — มีแต่ในเครื่องผู้พัฒนา [1.1.0]: https://github.com/NarDecH/VDO_Download_APK/releases/tag/v1.1.0 [1.0.1]: https://github.com/NarDecH/VDO_Download_APK/releases/tag/v1.0.1 [1.0.0]: https://github.com/NarDecH/VDO_Download_APK/releases/tag/v1.0.0</li>
+  </ul>
 </div>
+<!-- timeline:end -->
 </div>
 
-<p class="sub" style="margin-top:26px">เวอร์ชันถัดไป (roadmap): ฝัง yt-dlp บน Android (youtubedl-android) ·
-รองรับ playlist/queue หลายรายการ · โหมด cookie นำเข้าเพื่อเนื้อหาสมาชิก · desktop workflow บน CI</p>
+<p class="sub" style="margin-top:26px">ประวัติครบทุกเวอร์ชัน (Markdown): <a href="changelog.md">changelog.md</a> · ดาวน์โหลดรุ่นเก่าได้ที่ <a href="https://github.com/NarDecH/VDO_Download_APK/releases">Releases</a></p>
 
 </div>
-<footer><div class="wrap">VDO Grabber v1.2.2 · <a href="readme.html">README</a> · <a href="research.html">RESEARCH</a> ·
+<footer><div class="wrap">VDO Grabber v1.9.34 · <a href="readme.html">README</a> · <a href="research.html">RESEARCH</a> ·
 <a href="https://github.com/NarDecH/VDO_Download_APK/releases">Releases</a></div></footer>
 
 <script>
