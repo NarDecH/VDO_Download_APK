@@ -15,6 +15,7 @@ Bump points (all five, kept in sync):
   android/app/build.gradle.kts    versionCode (auto-increment) / versionName
   android/.../MainActivity.kt     "VDO Grabber X.Y.Z starting" log line
   docs/changelog.md               new ## [X.Y.Z] - <today> section
+  docs/changelog.html             regenerated from the md (build_changelog_html.py)
 
 Checks run before anything is committed: python scripts/test_units.py,
 python app/main.py --selftest, and (unless --skip-gradle) the Android JVM
@@ -116,6 +117,14 @@ def bump_version(new: str, notes: list[str]) -> int:
     if anchor not in changelog:
         die("changelog anchor line not found - insert the section manually")
     write("docs/changelog.md", changelog.replace(anchor, anchor + "\n" + section, 1))
+
+    # v1.9.35: docs/changelog.html is generated from the md, so rebuild it in the
+    # same step. Left out, the Pages changelog freezes at whatever version was
+    # current the last time someone remembered to run the generator by hand
+    # (it sat at v1.2.2 while the md reached v1.9.34).
+    rc, out = run([sys.executable, "scripts/build_changelog_html.py"])
+    if rc != 0:
+        die(f"changelog html rebuild failed:\n{out[-1200:]}")
     return vc
 
 
@@ -129,6 +138,8 @@ def verify_bump(new: str, vc: int) -> None:
         ("'%s.0'" % new) in read("scripts/version_info.txt"),
         ("filevers=(%s)" % ", ".join(new.split(".") + ["0"])) in read("scripts/version_info.txt"),
         ("prodvers=(%s)" % ", ".join(new.split(".") + ["0"])) in read("scripts/version_info.txt"),
+        ('<span class="vtag">v%s</span>' % new) in read("docs/changelog.html"),
+        ("VDO Grabber v%s" % new) in read("docs/changelog.html"),
     ]
     if not all(checks):
         die(f"bump incomplete: {checks}")
@@ -177,7 +188,7 @@ def commit_and_tag(version: str) -> None:
     files = ["app/core/logger.py", "scripts/version_info.txt",
              "android/app/build.gradle.kts",
              "android/app/src/main/java/com/vdograbber/app/MainActivity.kt",
-             "docs/changelog.md"]
+             "docs/changelog.md", "docs/changelog.html"]
     rc, out = run(["git", "add"] + files)
     if rc != 0:
         die(f"git add failed: {out}")
@@ -350,7 +361,7 @@ def main() -> int:
 
     bump_version(version, notes)
     verify_bump(version, vc)
-    print("PASS  bump verified (5 files + changelog)")
+    print("PASS  bump verified (5 files + changelog md/html)")
     run_checks(args.skip_gradle)
     if args.bump_only:
         print("bump-only: review the tree, then commit/tag/push manually")

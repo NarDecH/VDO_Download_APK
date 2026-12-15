@@ -80,10 +80,17 @@ python scripts/test_extension.py  # E2E 20 checks (headless Chrome for Testing +
 ## การ release (vX.Y.Z)
 
 1. แก้เวอร์ชัน: `app/core/logger.py` (APP_VERSION), `scripts/version_info.txt`, `android/app/build.gradle.kts` (versionName/versionCode), `docs/changelog.md`
+   - `docs/changelog.md` เป็นแหล่งความจริง ส่วน `docs/changelog.html` สร้างด้วย `scripts/build_changelog_html.py`
+   - `scripts/release.py` เรียกสคริปต์นี้ให้อัตโนมัติตอน bump (เขียน timeline ระหว่าง marker `<!-- timeline:start/end -->`)
+   - bump จะล้มทันทีถ้าสร้าง html ไม่ได้ จึงไม่ต้องแก้ html ด้วยมือ
 2. `python scripts/build_exe.py` → ทดสอบ `./dist/VDOGrabber.exe --selftest` (ต้อง PASS)
 3. `git tag vX.Y.Z && git push origin vX.Y.Z` → CI ปั่น APK แล้วแนบ release อัตโนมัติ (พร้อมอัปเดต checksums.txt)
 4. อัปโหลด `dist/VDOGrabber-X.Y.Z-windows-x64.exe` + `checksums.txt` (sha256sum) ด้วย `gh release upload`
 5. หน้า Pages (docs/index.html) จะดึง release ใหม่เองผ่าน GitHub API
+
+ตรวจคู่ md/html: `python scripts/build_changelog_html.py --check` (exit 1 เมื่อ html ค้างกว่า md)
+CI (`.github/workflows/desktop.yml`) รันคำสั่งนี้ทุกครั้งที่ push/PR ที่แตะ `scripts/build_changelog_html.py`, `docs/changelog.md`, `docs/changelog.html`
+ถ้าแก้ `docs/changelog.md` ให้รัน `python scripts/build_changelog_html.py` แล้ว commit html ไปพร้อมกัน
 
 ## เคล็ดลับดีบัก
 

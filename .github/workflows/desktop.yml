@@ -5,10 +5,13 @@ on:
     branches: [main]
     # scripts/analyze_events.py + test_units.py included: an analyzer change
     # must run the unit tests that cover it, instead of skipping CI entirely
-    paths: ["app/**", "scripts/build_exe.py", "scripts/version_info.txt", "scripts/release.py", "scripts/analyze_events.py", "scripts/test_units.py", "requirements.txt", ".github/workflows/desktop.yml"]
+    # docs/changelog.* and its generator included: docs/changelog.html is
+    # generated from the md, and only the check step below catches a page that
+    # was edited by hand or left behind by a bump
+    paths: ["app/**", "scripts/build_exe.py", "scripts/version_info.txt", "scripts/release.py", "scripts/analyze_events.py", "scripts/test_units.py", "scripts/build_changelog_html.py", "docs/changelog.md", "docs/changelog.html", "requirements.txt", ".github/workflows/desktop.yml"]
     tags: ["v*"]
   pull_request:
-    paths: ["app/**", "scripts/build_exe.py", "scripts/version_info.txt", "scripts/release.py", "scripts/analyze_events.py", "scripts/test_units.py", "requirements.txt", ".github/workflows/desktop.yml"]
+    paths: ["app/**", "scripts/build_exe.py", "scripts/version_info.txt", "scripts/release.py", "scripts/analyze_events.py", "scripts/test_units.py", "scripts/build_changelog_html.py", "docs/changelog.md", "docs/changelog.html", "requirements.txt", ".github/workflows/desktop.yml"]
   workflow_dispatch:
 
 permissions:
@@ -34,6 +37,12 @@ jobs:
 
       - name: Run unit tests (stores / prune / pair-sync)
         run: python scripts/test_units.py
+
+      # docs/changelog.html is generated from docs/changelog.md - fail the
+      # build instead of letting the published page drift again (it sat at
+      # v1.2.2 while the md went to v1.9.34)
+      - name: Check changelog html matches changelog.md
+        run: python scripts/build_changelog_html.py --check
 
       # v1.5.0: smoke-test the release script itself - parses args, bumps 5
       # files in memory (dry-run never writes), checks the repo guards work.
