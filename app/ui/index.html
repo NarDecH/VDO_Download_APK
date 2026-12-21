@@ -94,6 +94,7 @@ footer{padding:6px 16px;border-top:1px solid var(--line);color:var(--faint);font
 <section class="tab" id="tab-media">
   <div style="display:flex;gap:8px;margin-bottom:10px">
     <button class="act" onclick="clearMedia()">ล้างรายการ</button>
+    <button class="act grn" onclick="downloadAllMedia()" title="เริ่มดาวน์โหลดทุกวิดีโอในรายการนี้ (ข้ามลิงก์ที่กำลังดาวน์โหลดอยู่)">⬇ ดาวน์โหลดทั้งหมด</button>
     <span class="hint" style="align-self:center">รายการวิดีโอที่ตรวจพบจากทุกหน้าเว็บในเซสชันนี้</span>
   </div>
   <div id="mediaList"><div class="empty">ยังไม่มีข้อมูล — เปิดเว็บในหน้าต่างเบราว์เซอร์ แล้วเล่น/สแกนวิดีโอ</div></div>
@@ -377,7 +378,7 @@ function renderMedia(list){
         </div>
         <div class="url mono">${esc(m.url.slice(0,180))}</div>
         <div class="hint">จาก: ${esc((m.page_title||'').slice(0,60))} — ${esc((m.page_url||'').slice(0,80))} · ตรวจพบโดย ${esc(m.via||'?')}</div>
-        <div style="margin-top:8px"><button class="act ${m.downloaded?'again':'grn'}" style="padding:5px 12px" onclick="quickDownload('${esc(m.url)}')">${m.downloaded?'🔁 โหลดอีกครั้ง':'⬇ ดาวน์โหลด'}</button></div>
+        <div style="margin-top:8px"><button class="act ${m.downloaded?'again':'grn'}" style="padding:5px 12px" data-url="${esc(m.url)}" onclick="downloadMediaUrl(this.dataset.url)">${m.downloaded?'🔁 โหลดอีกครั้ง':'⬇ ดาวน์โหลด'}</button></div>
       </div>
     </div>
   </div>`;}).join('');
@@ -420,14 +421,36 @@ async function tailLogs(){
   try { document.getElementById('logBox').textContent = await py().get_log_tail(curLog, 400); }
   catch(e){ document.getElementById('logBox').textContent = '(ยังเชื่อมต่อ backend ไม่ได้)'; }
 }
+function kindOfUrl(u){
+  if (!/\.(m3u8|mpd)(\?|#|$)/i.test(u)) return 'media';
+  return /\.m3u8(\?|#|$)/i.test(u) ? 'hls' : 'dash';
+}
+// v1.9.38: one entry point for every download started from the detected list
+// (per-row button and the download-all button send the same fields).
+function startMediaDownload(m){
+  if (!m || !m.url) return false;
+  // v1.3.6 (Android parity): blob: URLs live only inside the page - the engine cannot reach them
+  if (/^(blob|data|javascript):/i.test(m.url)) { status('blob: URL มีอยู่แค่ในหน้าเว็บ — คัดลอกลิงก์ไฟล์/ลิงก์สตรีม (.m3u8/.mpd) มาแทน'); return false; }
+  py().download_start({ url: m.url, kind: kindOfUrl(m.url), page_url: m.page_url || '', referrer: '', page_title: m.page_title || '' });
+  return true;
+}
+function downloadMediaUrl(url){
+  startMediaDownload((state.media||[]).find(x => x && x.url === url) || { url });
+}
 function quickDownload(url){
   const u = url || document.getElementById('quickUrl').value.trim();
   if (!u) return;
-  // v1.3.6 (Android parity): blob: URLs live only inside the page - the engine cannot reach them
-  if (/^blob:/i.test(u)) { status('blob: URL มีอยู่แค่ในหน้าเว็บ — คัดลอกลิงก์ไฟล์/ลิงก์สตรีม (.m3u8/.mpd) มาแทน'); return; }
-  const kind = /\.(m3u8|mpd)(\?|#|$)/i.test(u) ? (u.endsWith('m3u8')||u.includes('.m3u8') ? 'hls' : 'dash') : 'media';
-  py().download_start({ url: u, kind, page_url:'', referrer:'' });
+  if (!startMediaDownload({ url: u })) return;
   document.getElementById('quickUrl').value = '';
+}
+// v1.9.38: one button for every video on the detected list (Android parity)
+function downloadAllMedia(){
+  // paused jobs keep .part files for the same URL - a second job would fight them
+  const busy = new Set((state.downloads||[]).filter(j => isLive(j) || j.status === 'paused').map(j => j.url));
+  const items = (state.media||[]).filter(m => m && m.url && !busy.has(m.url));
+  const started = items.filter(m => startMediaDownload(m)).length;
+  if (!started){ status('ไม่มีรายการที่ดาวน์โหลดได้ในหน้านี้'); return; }
+  status('เริ่มดาวน์โหลดทั้งหมด ' + started + ' รายการ');
 }
 function cancel(id){ py().download_cancel(id); }
 function pause(id){ py().download_pause(id); }

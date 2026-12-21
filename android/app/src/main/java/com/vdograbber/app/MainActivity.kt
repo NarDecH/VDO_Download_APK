@@ -695,30 +695,19 @@ class MainActivity : AppCompatActivity() {
             b.setTextColor(if (selected) 0xFF111629.toInt() else 0xFF93A4C3.toInt())
             b.setTypeface(null, if (selected) Typeface.BOLD else Typeface.NORMAL)
         }
-        // v1.6.0: one-shot ล้างทั้งหมด chip on the finished tab (kept out of
-        // item rows so it cannot scroll away with the list)
-        container.findViewWithTag<View>(TAG_CLEAR_ALL)?.let { container.removeView(it) }
-        container.findViewWithTag<View>(TAG_CHECK_ALL)?.let { container.removeView(it) }
+        // v1.6.0: one-shot chips above the list (kept out of item rows so
+        // they cannot scroll away with the list)
+        for (t in arrayOf(TAG_CLEAR_ALL, TAG_CHECK_ALL, TAG_DOWNLOAD_ALL)) {
+            container.findViewWithTag<View>(t)?.let { container.removeView(it) }
+        }
+        // v1.9.38: one tap downloads every clip listed on the พบวิดีโอ tab
+        if (sheetTab == TAB_FOUND && downloadableFound(items).isNotEmpty()) {
+            container.addView(sheetChip(TAG_DOWNLOAD_ALL, getString(R.string.download_all)) { downloadAllFound() })
+        }
         if (sheetTab == TAB_DONE && dls.isNotEmpty()) {
             // v1.9.30: check every finished file and remux the damaged ones
-            container.addView(TextView(this).apply {
-                tag = TAG_CHECK_ALL
-                text = getString(R.string.check_all)
-                background = ContextCompat.getDrawable(this@MainActivity, R.drawable.chip_bg)
-                setTextColor(0xFF111629.toInt())
-                textSize = 13f
-                setPadding(26, 12, 26, 12)
-                setOnClickListener { checkAllDownloads() }
-            })
-            container.addView(TextView(this).apply {
-                tag = TAG_CLEAR_ALL
-                text = getString(R.string.clear_all)
-                background = ContextCompat.getDrawable(this@MainActivity, R.drawable.chip_bg)
-                setTextColor(0xFF111629.toInt())
-                textSize = 13f
-                setPadding(26, 12, 26, 12)
-                setOnClickListener { clearAllDownloads() }
-            })
+            container.addView(sheetChip(TAG_CHECK_ALL, getString(R.string.check_all)) { checkAllDownloads() })
+            container.addView(sheetChip(TAG_CLEAR_ALL, getString(R.string.clear_all)) { clearAllDownloads() })
         }
         when (sheetTab) {
             TAB_FOUND -> {
@@ -1181,6 +1170,97 @@ class MainActivity : AppCompatActivity() {
         Downloader.forget(id)
     }
 
+    private enum class StartResult { STARTED, DUPLICATE, UNUSABLE }
+
+    /** v1.9.38: one-shot chip above the sheet list (shared by the tab actions). */
+    private fun sheetChip(tag: String, label: String, onClick: () -> Unit): TextView =
+        TextView(this).apply {
+            this.tag = tag
+            text = label
+            background = ContextCompat.getDrawable(this@MainActivity, R.drawable.chip_bg)
+            setTextColor(0xFF111629.toInt())
+            textSize = 13f
+            setPadding(26, 12, 26, 12)
+            setOnClickListener { onClick() }
+        }
+
+    /** v1.9.38: the rows of the พบวิดีโอ tab that have a download button
+     *  (same slice the list shows; embed pages and blob: URLs have none). */
+    private fun downloadableFound(items: List<MediaStore.Item>): List<MediaStore.Item> =
+        items.take(15).filter { it.kind != "embed" && !it.url.startsWith("blob:") }
+
+    private fun ensureStoragePermission() {
+        if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) {
+            requestPermissions(arrayOf(android.Manifest.permission.WRITE_EXTERNAL_STORAGE), 42)
+        }
+    }
+
+    /** v1.9.35: remember the link so its row offers โหลดอีกครั้ง next time. */
+    private fun markDownloaded(url: String) {
+        if (DownloadedUrls.mark(url)) {
+            FileLog.event("media_downloaded", mapOf("url" to url.take(200)))
+        }
+    }
+
+    /** v1.9.38: route one URL to DownloadManager or the yt-dlp service.
+     *  [pageUrl] is the page the media was found on (blank = the current page). */
+    private fun startDownloadJob(url: String, title: String, pageUrl: String = ""): StartResult {
+        var res = StartResult.UNUSABLE
+        try {
+            // v1.3.4: PAGE urls (player/embed pages, no media extension in the
+            // path) go to the yt-dlp engine too - DownloadManager would just
+            // save the HTML of the player page as "title.mp4" (the reported
+            // ".mp4 that is really HTML" bug).
+            when (Downloader.routeOf(url)) {
+                Downloader.Route.DIRECT_FILE ->
+                    res = if (Downloader.enqueue(this, url, title) == Downloader.DUPLICATE_ID)
+                        StartResult.DUPLICATE else StartResult.STARTED
+                // v1.9.26: hand the page URL along so the service can export
+                // the WebView cookies for that host before calling yt-dlp
+                Downloader.Route.STREAM, Downloader.Route.PAGE -> {
+                    StreamDownloadService.start(this, url, title,
+                        pageUrl = pageUrl.ifBlank { web.url ?: url })
+                    res = StartResult.STARTED
+                }
+                null -> FileLog.app("INFO", "dl", "unusable URL - not downloaded: $url")
+            }
+        } catch (e: Exception) {
+            FileLog.app("ERROR", "dl", "download failed: $e")
+            Toast.makeText(this, getString(R.string.download_failed, e.message), Toast.LENGTH_LONG).show()
+        }
+        return res
+    }
+
+    /** v1.9.38: start every downloadable clip on the พบวิดีโอ tab. A link that
+     *  is already running, paused or queued is skipped - the stream service
+     *  has no URL dedupe of its own. */
+    private fun downloadAllFound() {
+        val items = downloadableFound(MediaStore.ordered(MediaStore.list()))
+        if (items.isEmpty()) {
+            Toast.makeText(this, R.string.download_all_none, Toast.LENGTH_SHORT).show()
+            return
+        }
+        ensureStoragePermission()
+        val busy = (DownloadJobs.active().map { it.url } + PausedJobs.all().map { it.url }).toSet()
+        var started = 0
+        for (m in items) {
+            if (m.url in busy) continue
+            if (startDownloadJob(m.url, m.title, m.page) == StartResult.STARTED) {
+                started++
+                markDownloaded(m.url)
+            }
+        }
+        FileLog.event("download_all_click", mapOf("found" to items.size, "started" to started))
+        FileLog.app("INFO", "dl", "download all: started $started of ${items.size}")
+        Toast.makeText(
+            this,
+            if (started > 0) getString(R.string.download_all_started, started)
+            else getString(R.string.download_all_none),
+            Toast.LENGTH_SHORT,
+        ).show()
+        if (sheetDialog?.isShowing == true) renderSheet()
+    }
+
     private fun tryDownload(url: String, title: String) {
         // v1.3.5: blob: URLs exist only inside the page (MSE players) - yt-dlp
         // cannot reach them ("[Blob] A blob URL exists only locally in your
@@ -1193,42 +1273,15 @@ class MainActivity : AppCompatActivity() {
             return
         }
         FileLog.event("download_click", mapOf("url" to url))
-        if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) {
-            requestPermissions(arrayOf(android.Manifest.permission.WRITE_EXTERNAL_STORAGE), 42)
-        }
-        var routed = false
-        try {
-            // v1.3.4: PAGE urls (player/embed pages, no media extension in the
-            // path) go to the yt-dlp engine too - DownloadManager would just
-            // save the HTML of the player page as "title.mp4" (the reported
-            // ".mp4 that is really HTML" bug).
-            var started = true
-            when (Downloader.routeOf(url)) {
-                Downloader.Route.DIRECT_FILE -> {
-                    if (Downloader.enqueue(this, url, title) == Downloader.DUPLICATE_ID) started = false
-                    routed = true
-                }
-                // v1.9.26: hand the page URL along so the service can export
-                // the WebView cookies for that host before calling yt-dlp
-                Downloader.Route.STREAM, Downloader.Route.PAGE -> {
-                    StreamDownloadService.start(this, url, title, pageUrl = web.url ?: url)
-                    routed = true
-                }
-                null -> FileLog.app("INFO", "dl", "unusable URL - not downloaded: $url")
-            }
-            Toast.makeText(
-                this,
-                if (started) R.string.download_started else R.string.download_already_queued,
-                Toast.LENGTH_SHORT,
-            ).show()
-        } catch (e: Exception) {
-            FileLog.app("ERROR", "dl", "download failed: $e")
-            Toast.makeText(this, getString(R.string.download_failed, e.message), Toast.LENGTH_LONG).show()
-        }
+        ensureStoragePermission()
+        val res = startDownloadJob(url, title)
+        Toast.makeText(
+            this,
+            if (res == StartResult.DUPLICATE) R.string.download_already_queued else R.string.download_started,
+            Toast.LENGTH_SHORT,
+        ).show()
         // v1.9.35: remember the link so its row offers โหลดอีกครั้ง next time
-        if (routed && DownloadedUrls.mark(url)) {
-            FileLog.event("media_downloaded", mapOf("url" to url.take(200)))
-        }
+        if (res != StartResult.UNUSABLE) markDownloaded(url)
         if (sheetDialog?.isShowing == true) renderSheet()
     }
 
@@ -1288,6 +1341,7 @@ class MainActivity : AppCompatActivity() {
 
         /** v1.9.30: tag of the ตรวจสอบ/ซ่อม chip inside the sheet container. */
         private const val TAG_CHECK_ALL = "check_all_chip"
+        private const val TAG_DOWNLOAD_ALL = "download_all_chip"
 
         /** Shown after repeated renderer deaths on the same page. */
         private const val ERROR_PAGE_HTML = """<!doctype html>
