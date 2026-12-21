@@ -1233,7 +1233,9 @@ class MainActivity : AppCompatActivity() {
 
     /** v1.9.38: start every downloadable clip on the พบวิดีโอ tab. A link that
      *  is already running, paused or queued is skipped - the stream service
-     *  has no URL dedupe of its own. */
+     *  has no URL dedupe of its own. v1.9.39: one X clip is listed once per
+     *  rendition, so start one job per clip (master playlist / largest
+     *  rendition); skip the whole clip if any of its links is busy. */
     private fun downloadAllFound() {
         val items = downloadableFound(MediaStore.ordered(MediaStore.list()))
         if (items.isEmpty()) {
@@ -1242,16 +1244,17 @@ class MainActivity : AppCompatActivity() {
         }
         ensureStoragePermission()
         val busy = (DownloadJobs.active().map { it.url } + PausedJobs.all().map { it.url }).toSet()
+        val busyKeys = items.filter { it.url in busy }.map { MediaStore.clipKeyOf(it.url) }.toSet()
+        val clips = MediaStore.onePerClip(items.filter { MediaStore.clipKeyOf(it.url) !in busyKeys })
         var started = 0
-        for (m in items) {
-            if (m.url in busy) continue
+        for (m in clips) {
             if (startDownloadJob(m.url, m.title, m.page) == StartResult.STARTED) {
                 started++
                 markDownloaded(m.url)
             }
         }
-        FileLog.event("download_all_click", mapOf("found" to items.size, "started" to started))
-        FileLog.app("INFO", "dl", "download all: started $started of ${items.size}")
+        FileLog.event("download_all_click", mapOf("found" to items.size, "clips" to clips.size, "started" to started))
+        FileLog.app("INFO", "dl", "download all: started $started of ${clips.size} clips (${items.size} links)")
         Toast.makeText(
             this,
             if (started > 0) getString(R.string.download_all_started, started)

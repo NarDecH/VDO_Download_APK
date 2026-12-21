@@ -114,6 +114,40 @@ object MediaStore {
      * inside each group, so discovery order still decides ties.
      */
     fun ordered(list: List<Item>): List<Item> = list.sortedBy { sortRank(it) }
+
+    // ------------------------------ v1.9.39 download-all: one job per clip
+
+    private val CLIP_ID_RE = Regex("""/(?:amplify_video|ext_tw_video)/(\d+)/""", RegexOption.IGNORE_CASE)
+    private val AVC1_RE = Regex("""/avc1/(\d+)x(\d+)/""", RegexOption.IGNORE_CASE)
+
+    /** Key shared by every rendition of one clip (X master + 480p..2160p). */
+    fun clipKeyOf(url: String): String {
+        val m = CLIP_ID_RE.find(url) ?: return url
+        return "xtw:" + m.groupValues[1]
+    }
+
+    private fun renditionRank(item: Item): Long {
+        val r = AVC1_RE.find(item.url)
+        if (r != null) {
+            val area = (r.groupValues[1].toLongOrNull() ?: 0L) * (r.groupValues[2].toLongOrNull() ?: 0L)
+            return 1_000_000_000_000L - area          // larger rendition first
+        }
+        val isHls = MASTER_RE.containsMatchIn(item.url) ||
+            item.url.contains(".m3u8") || item.url.contains(".mpd")
+        return if (isHls) 0L else 3L                   // master playlist wins
+    }
+
+    /** v1.9.39: one item per clip - the master playlist (or the largest
+     *  rendition) wins, so download-all does not save one clip 4-5 times. */
+    fun onePerClip(items: List<Item>): List<Item> {
+        val best = LinkedHashMap<String, Item>()
+        for (m in items) {
+            val k = clipKeyOf(m.url)
+            val cur = best[k]
+            if (cur == null || renditionRank(m) < renditionRank(cur)) best[k] = m
+        }
+        return best.values.toList()
+    }
 }
 
 /**

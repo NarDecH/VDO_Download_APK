@@ -704,12 +704,14 @@ class DownloadManager:
         return max(cands, key=os.path.getmtime)
 
     @staticmethod
-    def _newest_media_since(directory: str, since: float) -> str:
+    def _newest_media_since(directory: str, since: float, exclude=None) -> str:
         """Newest finished media file written at or after `since`.
 
         Last resort of _guess_output_file: yt-dlp's final Destination line can
         name a side file (the audio part of a merged stream) that it already
-        moved away, while the real clip sits in the same folder.
+        moved away, while the real clip sits in the same folder. `exclude(path)`
+        drops files owned by other jobs (v1.9.39: parallel downloads share one
+        folder, so the newest file may be a neighbour's).
         """
         try:
             names = os.listdir(directory or ".")
@@ -722,6 +724,8 @@ class DownloadManager:
             if not MEDIA_EXT_RE.search(name):
                 continue
             path = os.path.join(directory, name)
+            if exclude is not None and exclude(path):
+                continue
             try:
                 if os.path.getmtime(path) >= since:
                     cands.append(path)
@@ -1133,6 +1137,15 @@ class DownloadManager:
             except (ValueError, IndexError) as e:
                 self.log.log("progress parse issue %r for line %r" % (e, line), level="debug")
             return
+        # v1.9.39: HLS video+audio is merged with `[Merger] Merging formats
+        # into "..."` - the quoted path was ignored before, so job.filepath
+        # stayed at the audio part the merger removed and the finished job
+        # fell into the shared-folder guess (three X clips reported as one file)
+        m = re.search(r'\[Merger\] Merging formats into "(.+)"\s*$', line)
+        if m:
+            job.status, job.filepath = "merging", m.group(1).strip()
+            self.push_ui("download_update", job.public())
+            return
         m = re.search(r'\[Merger\] Destination: (.+)', line)
         if m:
             job.status, job.filepath = "merging", m.group(1).strip()
@@ -1184,6 +1197,29 @@ class DownloadManager:
             return ""
         return os.path.join(directory, hits[0]) if len(hits) == 1 else ""
 
+    def _claimed_by_other(self, job: Job, path: str) -> bool:
+        """v1.9.39: True when `path` is another job's output.
+
+        Several yt-dlp runs share one download folder (max_concurrent=3).
+        The shared-folder fallback in _guess_output_file must never hand a
+        finished job a neighbour's file - the field log showed three merged
+        X clips all reported as the same mp4.
+        """
+        norm = os.path.normcase(os.path.abspath(path))
+        name = os.path.basename(path)
+        here = os.path.normcase(os.path.abspath(os.path.dirname(path) or "."))
+        with self._lock:
+            others = [j for j in self.jobs.values() if j is not job]
+        for other in others:
+            fp = (other.filepath or "").strip().strip('"')
+            if fp and os.path.normcase(os.path.abspath(fp)) == norm:
+                return True
+            out_dir = os.path.normcase(os.path.abspath(other.out_dir or "."))
+            stem = other.stem or sanitize_filename(other.title_base)
+            if out_dir == here and stem and name.startswith(stem):
+                return True
+        return False
+
     def _guess_output_file(self, job: Job) -> str:
         if job.filepath and os.path.exists(job.filepath):
             return job.filepath
@@ -1205,8 +1241,10 @@ class DownloadManager:
                              event="download_path_repaired", id=job.id, url=job.url)
                 return hit
         # 1c) v1.9.36: no known stem (the legacy template names the file after
-        # the media id) - accept the newest finished media file this job wrote
-        hit = self._newest_media_since(job.out_dir, job.created)
+        # the media id) - accept the newest finished media file this job wrote,
+        # but never a file another job owns or reserved a stem for (v1.9.39)
+        hit = self._newest_media_since(job.out_dir, job.created,
+                                       exclude=lambda p: self._claimed_by_other(job, p))
         if hit and os.path.basename(hit) != os.path.basename(job.filepath or ""):
             self.log.log("download path repaired #%s -> %s" % (job.id, os.path.basename(hit)),
                          event="download_path_repaired", id=job.id, url=job.url)

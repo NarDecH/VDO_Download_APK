@@ -113,6 +113,36 @@ class MediaStoreTest {
         MediaStore.clear()
     }
 
+    // ------------------------------ v1.9.39 download-all: one job per clip
+
+    @Test
+    fun `onePerClip keeps one master playlist per X clip`() {
+        val urls = listOf(
+            "https://video.twimg.com/amplify_video/2131794233157660672/pl/avc1/480x270/HE0o_iUXrA7HgeRn.m3u8",
+            "https://video.twimg.com/amplify_video/2131794233157660672/pl/Wmf52HeYe1-2LwTo.m3u8?tag=29&v=cfc",
+            "https://video.twimg.com/amplify_video/2131794233157660672/pl/avc1/3840x2160/uKlCAv0mXkY3ASrq.m3u8",
+            "https://video.twimg.com/amplify_video/2131794209266892800/pl/glsgruMeJrL8QQyx.m3u8?tag=29&v=cfc",
+            "https://video.twimg.com/amplify_video/2131794209266892800/pl/avc1/1280x720/QDCQSm2Gdnhna_Ik.m3u8",
+            "https://cdn.example.com/a.mp4",
+            "https://cdn.example.com/b.mp4",
+        )
+        val items = urls.map { MediaStore.Item(it, "hls", "x", "p", "T") }
+        val picked = MediaStore.onePerClip(items).map { it.url }
+        assertEquals(4, picked.size)
+        assertTrue(picked.contains("https://video.twimg.com/amplify_video/2131794233157660672/pl/Wmf52HeYe1-2LwTo.m3u8?tag=29&v=cfc"))
+        assertTrue(picked.contains("https://video.twimg.com/amplify_video/2131794209266892800/pl/glsgruMeJrL8QQyx.m3u8?tag=29&v=cfc"))
+        assertTrue(picked.contains("https://cdn.example.com/a.mp4"))
+        assertTrue(picked.contains("https://cdn.example.com/b.mp4"))
+        // without a master playlist the largest rendition wins
+        val variantsOnly = urls.take(3).filter { it.contains("/avc1/") }
+            .map { MediaStore.Item(it, "m3u8", "x", "p", "T") }
+        val best = MediaStore.onePerClip(variantsOnly)
+        assertEquals(1, best.size)
+        assertTrue(best[0].url.contains("/avc1/3840x2160/"))
+        assertTrue(MediaStore.clipKeyOf(urls[0]) == MediaStore.clipKeyOf(urls[1]))
+        assertTrue(MediaStore.clipKeyOf(urls[1]) != MediaStore.clipKeyOf(urls[3]))
+    }
+
     // ---------------------- v1.9.35 downloaded links (โหลดอีกครั้ง button)
 
     @Test

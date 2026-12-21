@@ -1604,6 +1604,109 @@ def test_download_path_skeleton_match() -> bool:
     return True
 
 
+def test_download_merge_path_and_shared_folder_guard() -> bool:
+    """v1.9.39: a merged HLS job (video+audio) prints `[Merger] Merging
+    formats into "..."` - the quoted path must land on the job. And the
+    shared-folder fallback must never pick a file another concurrent job owns
+    (field log: three X clips all reported as the same mp4)."""
+    from core.downloader import DownloadManager, Job
+
+    class _Settings:
+        def get(self, k, d=None):
+            return d
+    class _Log:
+        def log(self, *a, **k): pass
+        def exception(self, *a, **k): pass
+    class _Engines:
+        ytdlp_path = "vg-no-such-ytdlp-binary"
+
+    mgr = DownloadManager(_Settings(), _Engines(), _Log())
+    j = Job("https://video.twimg.com/amplify_video/1/pl/a.m3u8", kind="hls", out_dir=".")
+    mgr._parse_line(j, r'[Merger] Merging formats into "C:\dl\clip [abc].mp4"')
+    assert j.status == "merging" and j.filepath == r"C:\dl\clip [abc].mp4", j.filepath
+
+    with tempfile.TemporaryDirectory() as d:
+        neighbor = os.path.join(d, "neighbor [aaa].mp4")
+        with open(neighbor, "wb") as fh:
+            fh.write(b"a")
+        time.sleep(0.02)
+        mine = os.path.join(d, "mine [bbb].mp4")
+        with open(mine, "wb") as fh:
+            fh.write(b"b")
+        other = Job("https://video.twimg.com/amplify_video/2/pl/b.m3u8", kind="hls", out_dir=d)
+        other.filepath = neighbor
+        other.stem = "neighbor [aaa]"
+        me = Job("https://video.twimg.com/amplify_video/3/pl/c.m3u8", kind="hls", out_dir=d)
+        me.created = time.time() - 5
+        mgr.jobs = {other.id: other, me.id: me}
+        # only the neighbour exists -> the fallback must refuse to guess
+        os.remove(mine)
+        assert mgr._guess_output_file(me) != neighbor, "must not steal a neighbour's file"
+        # a file nobody owns is still accepted
+        with open(mine, "wb") as fh:
+            fh.write(b"c")
+        assert mgr._guess_output_file(me) == mine, mgr._guess_output_file(me)
+    return True
+
+
+def test_download_all_picks_one_per_clip() -> bool:
+    """v1.9.39: the download-all button must start one job per clip, not one
+    per rendition. The page helpers from index.html run in node when it is
+    installed (CI and dev machines); the static guard always runs."""
+    import shutil
+    import subprocess
+    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    ui = open(os.path.join(here, "app", "ui", "index.html"), encoding="utf-8").read()
+    for marker in ("function clipKeyOf(", "function renditionRank(", "function pickOnePerClip(",
+                   "pickOnePerClip(all.filter(", "busyKeys"):
+        assert marker in ui, "download-all grouping missing: " + marker
+    node = shutil.which("node")
+    if not node:
+        return True
+    start = ui.index("function clipKeyOf(")
+    end = ui.index("// v1.9.38: one button for every video")
+    driver = ui[start:end] + r"""
+const urls = [
+  'https://video.twimg.com/amplify_video/2081122143115571200/pl/ElnoXHnW7F64W1Zf.m3u8?tag=29&v=f08',
+  'https://video.twimg.com/amplify_video/2131794233157660672/pl/Wmf52HeYe1-2LwTo.m3u8?tag=29&v=cfc',
+  'https://video.twimg.com/amplify_video/2131794209266892800/pl/glsgruMeJrL8QQyx.m3u8?tag=29&v=cfc',
+  'https://video.twimg.com/ext_tw_video/2130569555047071745/pu/pl/MYpjGBqL_2ZQ9MOU.m3u8?tag=12&v=361',
+  'https://video.twimg.com/ext_tw_video/1977915731468603392/pu/pl/decMDfVBrGK6aVMx.m3u8?tag=12&v=345',
+  'https://video.twimg.com/amplify_video/2131794233157660672/pl/avc1/480x270/HE0o_iUXrA7HgeRn.m3u8',
+  'https://video.twimg.com/amplify_video/2131794209266892800/pl/avc1/480x270/5i2eqKfVVkMkRRP5.m3u8',
+  'https://video.twimg.com/amplify_video/2131794233157660672/pl/avc1/1280x720/FBmQfl6Opf_qw0b1.m3u8',
+  'https://video.twimg.com/amplify_video/2131794209266892800/pl/avc1/1280x720/QDCQSm2Gdnhna_Ik.m3u8',
+  'https://video.twimg.com/amplify_video/2131794233157660672/pl/avc1/1920x1080/UFJPnLs3xQ1_cLLP.m3u8',
+  'https://video.twimg.com/amplify_video/2131794209266892800/pl/avc1/1920x1080/BMmecYEwyXxKfSuc.m3u8',
+  'https://video.twimg.com/amplify_video/2131794233157660672/pl/avc1/3840x2160/uKlCAv0mXkY3ASrq.m3u8',
+  'https://video.twimg.com/amplify_video/2131794209266892800/pl/avc1/3840x2160/_J7BS25KWSqb4ieT.m3u8',
+];
+const picked = pickOnePerClip(urls.map(url => ({url})));
+const variantOnly = pickOnePerClip([
+  {url: 'https://video.twimg.com/amplify_video/9/pl/avc1/480x270/a.m3u8'},
+  {url: 'https://video.twimg.com/amplify_video/9/pl/avc1/1280x720/b.m3u8'},
+]);
+console.log(JSON.stringify({
+  picked: picked.map(m => m.url),
+  variantOnly: variantOnly.map(m => m.url),
+  sameKey: clipKeyOf(urls[1]) === clipKeyOf(urls[7]),
+  otherKey: clipKeyOf(urls[0]) !== clipKeyOf(urls[1]),
+  plain: clipKeyOf('https://cdn.example.com/a.mp4') === 'https://cdn.example.com/a.mp4',
+}));
+"""
+    out = subprocess.run([node], input=driver, capture_output=True, text=True, timeout=30)
+    assert out.returncode == 0, out.stderr[-400:]
+    data = json.loads(out.stdout.strip().splitlines()[-1])
+    assert len(data["picked"]) == 5, data["picked"]
+    want = {urls_c.split("?")[0] for urls_c in data["picked"]}
+    assert "https://video.twimg.com/amplify_video/2131794233157660672/pl/Wmf52HeYe1-2LwTo.m3u8" in want, want
+    assert "https://video.twimg.com/amplify_video/2131794209266892800/pl/glsgruMeJrL8QQyx.m3u8" in want, want
+    assert not any("/avc1/" in u for u in want), "a master playlist exists for every clip: " + str(want)
+    assert data["variantOnly"] == ["https://video.twimg.com/amplify_video/9/pl/avc1/1280x720/b.m3u8"], data
+    assert data["sameKey"] and data["otherKey"] and data["plain"], data
+    return True
+
+
 def test_updater_asset_selection_and_swap_bat() -> bool:
     """The updater targets the same asset name CI attaches and writes a swap
     .bat that replaces the frozen exe then restarts it."""
@@ -1846,6 +1949,8 @@ def main() -> int:
         "version_info_matches_app": test_version_info_matches_app_version,
         "cookie_args_login_required": test_cookie_args_and_login_required,
         "download_path_skeleton": test_download_path_skeleton_match,
+        "download_merge_path_guard": test_download_merge_path_and_shared_folder_guard,
+        "download_all_one_per_clip": test_download_all_picks_one_per_clip,
         "updater_asset_and_swap": test_updater_asset_selection_and_swap_bat,
         "updater_swap_choreography": test_updater_swap_choreography_sandbox,
         "updater_mock_flow": test_updater_mock_flow,

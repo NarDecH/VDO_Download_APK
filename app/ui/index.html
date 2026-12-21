@@ -443,11 +443,38 @@ function quickDownload(url){
   if (!startMediaDownload({ url: u })) return;
   document.getElementById('quickUrl').value = '';
 }
+// v1.9.39: one X clip is listed once per rendition (master playlist plus
+// 480p/720p/1080p/2160p variants). The download-all button starts one job
+// per clip, not per rendition: group by clip key and keep the master
+// playlist (or the largest rendition) - Android has the same rule.
+function clipKeyOf(u){
+  const m = String(u || '').match(/\/(?:amplify_video|ext_tw_video)\/(\d+)\//i);
+  return m ? 'xtw:' + m[1] : String(u || '');
+}
+function renditionRank(m){
+  const u = String((m && m.url) || '');
+  const avc = u.match(/\/avc1\/(\d+)x(\d+)\//i);
+  if (avc) return 1e12 - (parseInt(avc[1], 10) * parseInt(avc[2], 10));   // larger rendition first
+  if (/\.(m3u8|mpd)(\?|#|$)/i.test(u)) return 0;                          // master playlist
+  return 3;
+}
+function pickOnePerClip(items){
+  const best = new Map();
+  for (const m of items){
+    const k = clipKeyOf(m.url);
+    const cur = best.get(k);
+    if (!cur || renditionRank(m) < renditionRank(cur)) best.set(k, m);
+  }
+  return [...best.values()];
+}
 // v1.9.38: one button for every video on the detected list (Android parity)
 function downloadAllMedia(){
   // paused jobs keep .part files for the same URL - a second job would fight them
   const busy = new Set((state.downloads||[]).filter(j => isLive(j) || j.status === 'paused').map(j => j.url));
-  const items = (state.media||[]).filter(m => m && m.url && !busy.has(m.url));
+  const all = (state.media||[]).filter(m => m && m.url);
+  // a clip whose other rendition is already downloading is skipped as a whole
+  const busyKeys = new Set(all.filter(m => busy.has(m.url)).map(m => clipKeyOf(m.url)));
+  const items = pickOnePerClip(all.filter(m => !busyKeys.has(clipKeyOf(m.url))));
   const started = items.filter(m => startMediaDownload(m)).length;
   if (!started){ status('ไม่มีรายการที่ดาวน์โหลดได้ในหน้านี้'); return; }
   status('เริ่มดาวน์โหลดทั้งหมด ' + started + ' รายการ');
