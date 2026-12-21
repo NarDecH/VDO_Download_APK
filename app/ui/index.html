@@ -94,8 +94,8 @@ footer{padding:6px 16px;border-top:1px solid var(--line);color:var(--faint);font
 <section class="tab" id="tab-media">
   <div style="display:flex;gap:8px;margin-bottom:10px">
     <button class="act" onclick="clearMedia()">ล้างรายการ</button>
-    <button class="act grn" onclick="downloadAllMedia()" title="เริ่มดาวน์โหลดทุกวิดีโอในรายการนี้ (ข้ามลิงก์ที่กำลังดาวน์โหลดอยู่)">⬇ ดาวน์โหลดทั้งหมด</button>
-    <span class="hint" style="align-self:center">รายการวิดีโอที่ตรวจพบจากทุกหน้าเว็บในเซสชันนี้</span>
+    <button class="act grn" onclick="downloadAllMedia()" title="เริ่มดาวน์โหลดทุกคลิปของหน้าปัจจุบัน (ข้ามคลิปที่โหลดแล้วหรือกำลังดาวน์โหลดอยู่)">⬇ ดาวน์โหลดทั้งหมด</button>
+    <span class="hint" id="mediaScope" style="align-self:center">รายการวิดีโอที่ตรวจพบจากทุกหน้าเว็บในเซสชันนี้</span>
   </div>
   <div id="mediaList"><div class="empty">ยังไม่มีข้อมูล — เปิดเว็บในหน้าต่างเบราว์เซอร์ แล้วเล่น/สแกนวิดีโอ</div></div>
 </section>
@@ -259,7 +259,7 @@ footer{padding:6px 16px;border-top:1px solid var(--line);color:var(--faint);font
 
 <script>
 const DEMO = new URLSearchParams(location.search).has('demo');
-let state = { settings:{}, downloads:[], media:[] };
+let state = { settings:{}, downloads:[], media:[], pageUrl:'' };
 let curLog = 'app';
 
 function py(){ return DEMO ? demoApi : (window.pywebview && window.pywebview.api); }
@@ -360,11 +360,34 @@ function renderDownloads(list){
 }
 
 function fmtBytes(n){ if(!n) return ''; const u=['B','KB','MB','GB']; let i=0; while(n>=1024&&i<3){n/=1024;i++} return n.toFixed(i?1:0)+' '+u[i]; }
+function renditionLabel(m){
+  const u = String((m && m.url) || '');
+  const avc = u.match(/\/avc1\/(\d+)x(\d+)\//i);
+  if (avc) return avc[1] + '×' + avc[2];
+  if (m && m.width && m.height) return m.width + '×' + m.height;
+  if (/\.(m3u8|mpd)(\?|#|$)/i.test(u)) return 'playlist';
+  return (m && m.kind) || 'media';
+}
 function renderMedia(list){
   const el = document.getElementById('mediaList');
-  if (!list || !list.length){ el.innerHTML = '<div class="empty">ยังไม่มีข้อมูล — เปิดเว็บในหน้าต่างเบราว์เซอร์ แล้วเล่น/สแกนวิดีโอ</div>'; return; }
-  el.innerHTML = list.slice().reverse().map(m => {
+  if (!list || !list.length){ el.innerHTML = '<div class="empty">ยังไม่มีข้อมูล — เปิดเว็บในหน้าต่างเบราว์เซอร์ แล้วเล่น/สแกนวิดีโอ</div>'; updateMediaScope(); return; }
+  // v1.9.40: one card per clip - X reports a master playlist plus one link
+  // per quality, which filled the list with 4-5 cards for the same clip.
+  const groups = clipGroups(list.slice().reverse());
+  el.innerHTML = groups.map(g => {
+    const m = g.best;
     const size = m.size ? fmtBytes(m.size) : (m.byte_hint ? '~'+fmtBytes(m.byte_hint) : '');
+    const others = g.items.filter(x => x.url !== m.url);
+    const more = others.length ? `
+        <details style="margin-top:6px">
+          <summary class="hint" style="cursor:pointer">ดูทุกรายการในคลิปนี้ (${g.items.length})</summary>
+          <div style="margin-top:6px;display:flex;flex-direction:column;gap:6px">
+            ${others.map(x => `<div style="display:flex;gap:8px;align-items:center;justify-content:space-between">
+              <span class="hint" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(x.url)}">${esc(renditionLabel(x))} · ${esc(x.kind||'')}</span>
+              <button class="act ${x.downloaded?'again':'grn'}" style="padding:3px 10px;flex:0 0 auto" data-url="${esc(x.url)}" onclick="downloadMediaUrl(this.dataset.url)">${x.downloaded?'🔁 โหลดอีกครั้ง':'⬇ ดาวน์โหลด'}</button>
+            </div>`).join('')}
+          </div>
+        </details>` : '';
     return `
   <div class="card">
     <div style="display:flex;gap:10px;align-items:flex-start">
@@ -374,14 +397,16 @@ function renderMedia(list){
       <div style="flex:1;min-width:0">
         <div style="display:flex;justify-content:space-between;gap:8px">
           <b>${esc(m.label || m.kind)}</b>
-          <span><span class="pill">${esc(m.kind)}</span>${m.width?`<span class="pill">${m.width}×${m.height}</span>`:''}${size?`<span class="pill">📦 ${size}</span>`:''}${m.duration?`<span class="pill">⏱ ${Math.round(m.duration)}s</span>`:''}</span>
+          <span>${g.items.length>1?`<span class="pill">${g.items.length} รายการ</span>`:''}<span class="pill">${esc(m.kind)}</span>${m.width?`<span class="pill">${m.width}×${m.height}</span>`:''}${size?`<span class="pill">📦 ${size}</span>`:''}${m.duration?`<span class="pill">⏱ ${Math.round(m.duration)}s</span>`:''}</span>
         </div>
         <div class="url mono">${esc(m.url.slice(0,180))}</div>
         <div class="hint">จาก: ${esc((m.page_title||'').slice(0,60))} — ${esc((m.page_url||'').slice(0,80))} · ตรวจพบโดย ${esc(m.via||'?')}</div>
         <div style="margin-top:8px"><button class="act ${m.downloaded?'again':'grn'}" style="padding:5px 12px" data-url="${esc(m.url)}" onclick="downloadMediaUrl(this.dataset.url)">${m.downloaded?'🔁 โหลดอีกครั้ง':'⬇ ดาวน์โหลด'}</button></div>
+        ${more}
       </div>
     </div>
   </div>`;}).join('');
+  updateMediaScope();
 }
 
 function renderSettings(s){
@@ -413,6 +438,7 @@ function fillAbout(st){
 async function refresh(){
   const st = await py().get_state();
   state.settings = st.settings; state.version = st.version;
+  state.pageUrl = st.current_url || state.pageUrl || '';
   renderDownloads(st.downloads || []); renderMedia(st.media || []);
   renderSettings(st.settings || {}); fillAbout(st);
   renderExclusions(); renderCloudStatus(); refreshSieve(); renderFavorites();
@@ -467,17 +493,75 @@ function pickOnePerClip(items){
   }
   return [...best.values()];
 }
+// v1.9.40: the detected list shows one card per clip, and download-all works
+// on the page the user is on and skips clips that were already downloaded.
+function clipGroups(list){
+  const map = new Map();
+  for (const m of (list || [])){
+    if (!m || !m.url) continue;
+    const k = clipKeyOf(m.url);
+    let g = map.get(k);
+    if (!g){ g = {key:k, best:m, items:[m]}; map.set(k, g); }
+    else {
+      g.items.push(m);
+      if (renditionRank(m) < renditionRank(g.best)) g.best = m;
+    }
+  }
+  return [...map.values()];
+}
+function pageKeyOf(u){
+  try {
+    const x = new URL(String(u || ''));
+    return (x.origin + x.pathname).replace(/\/+$/, '').toLowerCase();
+  } catch(e){ return String(u || '').split(/[?#]/)[0].replace(/\/+$/, '').toLowerCase(); }
+}
+function onCurrentPage(m, pageUrl){
+  if (!pageUrl || !m || !m.page_url) return true;
+  return pageKeyOf(m.page_url) === pageKeyOf(pageUrl);
+}
+function currentPageClips(groups, pageUrl){
+  if (!pageUrl) return groups;
+  return groups.filter(g => g.items.some(x => onCurrentPage(x, pageUrl)));
+}
+function updateMediaScope(){
+  const el = document.getElementById('mediaScope');
+  if (!el) return;
+  const groups = clipGroups(state.media || []);
+  if (!groups.length){ el.textContent = 'รายการวิดีโอที่ตรวจพบจากทุกหน้าเว็บในเซสชันนี้'; return; }
+  const here = state.pageUrl ? currentPageClips(groups, state.pageUrl).length : 0;
+  el.textContent = state.pageUrl
+    ? 'แสดงคลิปละ 1 การ์ด · ในหน้านี้ ' + here + ' คลิป · ทั้งรายการ ' + groups.length + ' คลิป'
+    : 'แสดงคลิปละ 1 การ์ด · ทั้งรายการ ' + groups.length + ' คลิป';
+}
 // v1.9.38: one button for every video on the detected list (Android parity)
 function downloadAllMedia(){
   // paused jobs keep .part files for the same URL - a second job would fight them
   const busy = new Set((state.downloads||[]).filter(j => isLive(j) || j.status === 'paused').map(j => j.url));
   const all = (state.media||[]).filter(m => m && m.url);
-  // a clip whose other rendition is already downloading is skipped as a whole
-  const busyKeys = new Set(all.filter(m => busy.has(m.url)).map(m => clipKeyOf(m.url)));
-  const items = pickOnePerClip(all.filter(m => !busyKeys.has(clipKeyOf(m.url))));
-  const started = items.filter(m => startMediaDownload(m)).length;
-  if (!started){ status('ไม่มีรายการที่ดาวน์โหลดได้ในหน้านี้'); return; }
-  status('เริ่มดาวน์โหลดทั้งหมด ' + started + ' รายการ');
+  const groups = clipGroups(all);
+  // v1.9.40: only the clips detected on the page the user is on; if this
+  // page has none in the list (page changed / unknown), use the whole list
+  const here = currentPageClips(groups, state.pageUrl);
+  const scope = here.length ? here : groups;
+  let skippedBusy = 0, skippedDone = 0;
+  const todo = [];
+  for (const g of scope){
+    // a clip whose other rendition is already downloading is skipped as a whole
+    if (g.items.some(x => busy.has(x.url))) { skippedBusy++; continue; }
+    if (g.best.downloaded) { skippedDone++; continue; }   // already downloaded
+    todo.push(g.best);
+  }
+  const started = todo.filter(m => startMediaDownload(m)).length;
+  if (!started){
+    if (skippedDone) status('ข้าม ' + skippedDone + ' คลิปที่โหลดแล้ว' + (skippedBusy ? ' และ ' + skippedBusy + ' คลิปที่กำลังดาวน์โหลด' : '') + ' — ไม่มีคลิปใหม่ในหน้านี้');
+    else status('ไม่มีรายการที่ดาวน์โหลดได้ในหน้านี้');
+    return;
+  }
+  const otherPage = groups.length - scope.length;
+  let msg = 'เริ่มดาวน์โหลด ' + started + ' คลิปในหน้านี้';
+  if (skippedDone) msg += ' — ข้าม ' + skippedDone + ' คลิปที่โหลดแล้ว';
+  if (otherPage) msg += ' — ข้าม ' + otherPage + ' คลิปจากหน้าอื่น';
+  status(msg);
 }
 function cancel(id){ py().download_cancel(id); }
 function pause(id){ py().download_pause(id); }
@@ -808,8 +892,8 @@ window.__onEvent = function (event, payload) {
     state.downloads = state.downloads.filter(j => isLive(j)); renderDownloads(state.downloads);
     status('ล้างรายการดาวน์โหลดแล้ว ' + (payload.removed||0) + ' รายการ');
   } else if (event === 'media_cleared') {
-    state.media = []; renderMedia([]); status('ล้างรายการวิดีโอที่ตรวจพบแล้ว');
-  }  else if (event === 'page_loaded') { status('โหลด: ' + payload.url.slice(0, 70)); }
+    state.media = []; renderMedia([]); updateMediaScope(); status('ล้างรายการวิดีโอที่ตรวจพบแล้ว');
+  }  else if (event === 'page_loaded') { state.pageUrl = payload.url || ''; updateMediaScope(); status('โหลด: ' + payload.url.slice(0, 70)); }
   else if (event === 'engine_progress') { status('กำลังเตรียม ' + payload.engine + '… ' + payload.percent + '%'); }
   else if (event === 'update_progress') {
     status('ดาวน์โหลดอัปเดต… ' + payload.percent + '% (' + Math.round(payload.downloaded/1048576) + '/' + Math.round(payload.total/1048576) + ' MB)');

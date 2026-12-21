@@ -138,15 +138,45 @@ object MediaStore {
     }
 
     /** v1.9.39: one item per clip - the master playlist (or the largest
-     *  rendition) wins, so download-all does not save one clip 4-5 times. */
-    fun onePerClip(items: List<Item>): List<Item> {
-        val best = LinkedHashMap<String, Item>()
-        for (m in items) {
-            val k = clipKeyOf(m.url)
-            val cur = best[k]
-            if (cur == null || renditionRank(m) < renditionRank(cur)) best[k] = m
-        }
-        return best.values.toList()
+     *  rendition) wins, so download-all does not save one clip 4-5 times.
+     *  v1.9.40: built on clipGroups (same order, best rendition first). */
+    fun onePerClip(items: List<Item>): List<Item> = clipGroups(items).map { it.first() }
+
+    /** v1.9.40: every rendition of each clip, grouped in first-seen order and
+     *  sorted best-first inside each group (master playlist / largest first). */
+    fun clipGroups(items: List<Item>): List<List<Item>> {
+        val groups = LinkedHashMap<String, MutableList<Item>>()
+        for (m in items) groups.getOrPut(clipKeyOf(m.url)) { ArrayList() }.add(m)
+        return groups.values.map { g -> g.sortedBy { renditionRank(it) } }
+    }
+
+    /** Short tag of one rendition for the clip summary: "3840×2160" / "master". */
+    fun renditionTag(item: Item): String {
+        val r = AVC1_RE.find(item.url)
+        if (r != null) return "${r.groupValues[1]}×${r.groupValues[2]}"
+        // any playlist that is not an /avc1/WxH/ variant is the clip's master
+        if (item.url.contains(".m3u8") || item.url.contains(".mpd")) return "master"
+        return item.kind.ifEmpty { "media" }
+    }
+
+    // ------------------------------ v1.9.40 current-page match for download-all
+
+    private fun pageKeyOf(url: String): String {
+        val s = url.trim().substringBefore('#').substringBefore('?').trimEnd('/')
+        if (s.isEmpty()) return ""
+        val o = originOf(s)
+        if (o.isEmpty()) return s
+        val path = s.substringAfter("://", "").substringAfter('/', "")
+        return if (path.isEmpty()) o else "$o/$path"
+    }
+
+    /** True when a link detected on `itemPage` belongs to the page at
+     *  `currentUrl` (query, fragment and trailing slash ignored). Empty or
+     *  unknown URLs match, so the button keeps working when the page is unknown. */
+    fun onPage(itemPage: String, currentUrl: String): Boolean {
+        val a = pageKeyOf(itemPage)
+        val b = pageKeyOf(currentUrl)
+        return a.isEmpty() || b.isEmpty() || a == b
     }
 }
 

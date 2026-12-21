@@ -1658,7 +1658,7 @@ def test_download_all_picks_one_per_clip() -> bool:
     here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     ui = open(os.path.join(here, "app", "ui", "index.html"), encoding="utf-8").read()
     for marker in ("function clipKeyOf(", "function renditionRank(", "function pickOnePerClip(",
-                   "pickOnePerClip(all.filter(", "busyKeys"):
+                   "const groups = clipGroups(all)", "const busy = new Set(", "g.best.downloaded"):
         assert marker in ui, "download-all grouping missing: " + marker
     node = shutil.which("node")
     if not node:
@@ -1694,7 +1694,8 @@ console.log(JSON.stringify({
   plain: clipKeyOf('https://cdn.example.com/a.mp4') === 'https://cdn.example.com/a.mp4',
 }));
 """
-    out = subprocess.run([node], input=driver, capture_output=True, text=True, timeout=30)
+    out = subprocess.run([node], input=driver, capture_output=True, text=True,
+                         encoding="utf-8", timeout=30)
     assert out.returncode == 0, out.stderr[-400:]
     data = json.loads(out.stdout.strip().splitlines()[-1])
     assert len(data["picked"]) == 5, data["picked"]
@@ -1704,6 +1705,87 @@ console.log(JSON.stringify({
     assert not any("/avc1/" in u for u in want), "a master playlist exists for every clip: " + str(want)
     assert data["variantOnly"] == ["https://video.twimg.com/amplify_video/9/pl/avc1/1280x720/b.m3u8"], data
     assert data["sameKey"] and data["otherKey"] and data["plain"], data
+    return True
+
+
+def test_detected_list_one_card_per_clip() -> bool:
+    """v1.9.40: the detected list shows one card per clip (renditions are
+    grouped, master first) and download-all looks only at the page the user
+    is on. The page helpers from index.html run in node when it is installed."""
+    import shutil
+    import subprocess
+    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    ui = open(os.path.join(here, "app", "ui", "index.html"), encoding="utf-8").read()
+    main_py = open(os.path.join(here, "app", "main.py"), encoding="utf-8").read()
+    for marker in ("function clipGroups(", "function pageKeyOf(", "function onCurrentPage(",
+                   "function currentPageClips(", "function updateMediaScope(", "function renditionLabel(",
+                   "clipGroups(list.slice().reverse())", "ดูทุกรายการในคลิปนี้", "id=\"mediaScope\"",
+                   "state.pageUrl = st.current_url", "state.pageUrl = payload.url || ''",
+                   "g.best.downloaded", "คลิปที่โหลดแล้ว"):
+        assert marker in ui, "detected-list grouping missing: " + marker
+    assert '"current_url": current_url' in main_py, "get_state must report the current page URL"
+
+    ks = open(os.path.join(here, "android", "app", "src", "main", "java", "com", "vdograbber", "app",
+                           "MainActivity.kt"), encoding="utf-8").read()
+    for marker in ("MediaStore.clipGroups(items)", "bindMediaRow(g.first(), g)",
+                   "MediaStore.clipGroups(MediaStore.list()).size",
+                   "MediaStore.onPage(it.page, current)", "if (m.downloaded) { skippedDone++; continue }",
+                   "R.string.download_all_skipped", "MediaStore.renditionTag"):
+        assert marker in ks, "Android detected-list grouping missing: " + marker
+    assert "page.substringBeforeLast('/'), title" not in ks, \
+        "shouldInterceptRequest must keep the full page URL for the page filter"
+
+    node = shutil.which("node")
+    if not node:
+        return True
+    start = ui.index("function clipKeyOf(")
+    end = ui.index("// v1.9.38: one button for every video")
+    driver = ui[start:end] + r"""
+const urls = [
+  'https://video.twimg.com/amplify_video/2081122143115571200/pl/ElnoXHnW7F64W1Zf.m3u8?tag=29&v=f08',
+  'https://video.twimg.com/amplify_video/2131794233157660672/pl/Wmf52HeYe1-2LwTo.m3u8?tag=29&v=cfc',
+  'https://video.twimg.com/amplify_video/2131794209266892800/pl/glsgruMeJrL8QQyx.m3u8?tag=29&v=cfc',
+  'https://video.twimg.com/ext_tw_video/2130569555047071745/pu/pl/MYpjGBqL_2ZQ9MOU.m3u8?tag=12&v=361',
+  'https://video.twimg.com/ext_tw_video/1977915731468603392/pu/pl/decMDfVBrGK6aVMx.m3u8?tag=12&v=345',
+  'https://video.twimg.com/amplify_video/2131794233157660672/pl/avc1/480x270/HE0o_iUXrA7HgeRn.m3u8',
+  'https://video.twimg.com/amplify_video/2131794209266892800/pl/avc1/480x270/5i2eqKfVVkMkRRP5.m3u8',
+  'https://video.twimg.com/amplify_video/2131794233157660672/pl/avc1/1280x720/FBmQfl6Opf_qw0b1.m3u8',
+  'https://video.twimg.com/amplify_video/2131794209266892800/pl/avc1/1280x720/QDCQSm2Gdnhna_Ik.m3u8',
+  'https://video.twimg.com/amplify_video/2131794233157660672/pl/avc1/1920x1080/UFJPnLs3xQ1_cLLP.m3u8',
+  'https://video.twimg.com/amplify_video/2131794209266892800/pl/avc1/1920x1080/BMmecYEwyXxKfSuc.m3u8',
+  'https://video.twimg.com/amplify_video/2131794233157660672/pl/avc1/3840x2160/uKlCAv0mXkY3ASrq.m3u8',
+  'https://video.twimg.com/amplify_video/2131794209266892800/pl/avc1/3840x2160/_J7BS25KWSqb4ieT.m3u8',
+];
+// masters on page 1, their variants on page 2 (worst case for the page filter)
+const items = urls.map((url, i) => ({url, page_url: i < 5
+  ? 'https://x.com/SpaceX/status/1' : 'https://x.com/other/status/2'}));
+const groups = clipGroups(items.slice().reverse());
+const here = currentPageClips(groups, 'https://x.com/SpaceX/status/1/?s=20');
+const other = currentPageClips(groups, 'https://x.com/other/status/2');
+const none = currentPageClips(groups, 'https://example.com/nothing');
+console.log(JSON.stringify({
+  sizes: groups.map(g => g.items.length),
+  bests: groups.map(g => g.best.url.split('?')[0]),
+  here: here.length,
+  hereBest: here.map(g => g.best.url),
+  other: other.length,
+  none: none.length,
+  samePage: onCurrentPage({page_url: 'https://x.com/SpaceX/status/1'}, 'https://x.com/SpaceX/status/1/?s=20'),
+  diffPage: onCurrentPage({page_url: 'https://x.com/SpaceX/status/1'}, 'https://x.com/SpaceX/status/9'),
+  noPage: onCurrentPage({page_url: ''}, 'https://x.com/SpaceX/status/1'),
+}));
+"""
+    out = subprocess.run([node], input=driver, capture_output=True, text=True,
+                         encoding="utf-8", timeout=30)
+    assert out.returncode == 0, out.stderr[-400:]
+    data = json.loads(out.stdout.strip().splitlines()[-1])
+    assert sorted(data["sizes"]) == [1, 1, 1, 5, 5], data["sizes"]
+    assert sum(data["sizes"]) == 13, "every detected link must stay in one group: " + str(data["sizes"])
+    assert not any("/avc1/" in u for u in data["bests"]), data["bests"]
+    assert data["here"] == 5, data
+    assert data["other"] == 2, data
+    assert data["none"] == 0, data
+    assert data["samePage"] and not data["diffPage"] and data["noPage"], data
     return True
 
 
@@ -1951,6 +2033,7 @@ def main() -> int:
         "download_path_skeleton": test_download_path_skeleton_match,
         "download_merge_path_guard": test_download_merge_path_and_shared_folder_guard,
         "download_all_one_per_clip": test_download_all_picks_one_per_clip,
+        "detected_list_one_card_per_clip": test_detected_list_one_card_per_clip,
         "updater_asset_and_swap": test_updater_asset_selection_and_swap_bat,
         "updater_swap_choreography": test_updater_swap_choreography_sandbox,
         "updater_mock_flow": test_updater_mock_flow,

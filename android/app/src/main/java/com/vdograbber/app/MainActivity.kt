@@ -378,7 +378,9 @@ class MainActivity : AppCompatActivity() {
                     try {
                         val page = web.url ?: ""
                         val title = web.title ?: ""
-                        if (MediaStore.add(url, ext, "network request", page.substringBeforeLast('/'), title,
+                        // v1.9.40: keep the full page URL (not its parent folder) so
+                        // download-all can tell this page's clips from other pages
+                        if (MediaStore.add(url, ext, "network request", page, title,
                                            byteHint = contentLength)) {
                             FileLog.event("media_found", mapOf("url" to url, "kind" to ext, "via" to "shouldInterceptRequest"))
                             updateChip()
@@ -490,7 +492,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateChip() {
-        val n = MediaStore.list().size
+        // v1.9.40: the chip counts clips, not renditions (one clip = one card)
+        val n = MediaStore.clipGroups(MediaStore.list()).size
         chipMedia.text = getString(R.string.found_chip, n)
         chipMedia.visibility = if (n > 0) View.VISIBLE else View.GONE
     }
@@ -665,11 +668,13 @@ class MainActivity : AppCompatActivity() {
         while (container.childCount > 1) container.removeViewAt(1) // keep the tab strip
         // v1.9.22: master playlist first, SD last, embed players after files
         val items = MediaStore.ordered(MediaStore.list())
+        // v1.9.40: one row per clip (X lists a master playlist plus every quality)
+        val clips = MediaStore.clipGroups(items)
         val dls = DownloadCleaner.systemList(this)
         val active = StreamDownloadService.activeJobs()
         val paused = PausedJobs.all() // v1.7.0: หยุดพักไว้ (persisted)
         val favs = FavoritesStore.all() // v1.9.21: เว็บโปรด
-        sheetFoundCount = items.size
+        sheetFoundCount = clips.size
         sheetLastActive = active.size
         sheetShown.clear()
         sheetShownPids = emptyList()
@@ -684,7 +689,7 @@ class MainActivity : AppCompatActivity() {
         )
         sheetButtons.forEach { (tab, b) ->
             val n = when (tab) {
-                TAB_FOUND -> items.size
+                TAB_FOUND -> clips.size
                 TAB_DL -> active.size + paused.size
                 TAB_FAV -> favs.size
                 else -> dls.size
@@ -712,7 +717,7 @@ class MainActivity : AppCompatActivity() {
         when (sheetTab) {
             TAB_FOUND -> {
                 if (items.isEmpty()) container.addView(sheetEmptyBox(getString(R.string.empty_found)))
-                for (m in items.take(15)) container.addView(bindMediaRow(m))
+                for (g in clips.take(15)) container.addView(bindMediaRow(g.first(), g))
             }
             TAB_DL -> {
                 sheetShownPids = active.take(15).map { it.pid }
@@ -813,14 +818,20 @@ class MainActivity : AppCompatActivity() {
         renderSheet()
     }
 
-    /** One row of the พบวิดีโอ tab (v1.9.19: + thumbnail + size estimate). */
-    private fun bindMediaRow(m: MediaStore.Item): View {
+    /** One row of the พบวิดีโอ tab (v1.9.19: + thumbnail + size estimate).
+     *  v1.9.40: one row per clip - [renditions] names the links it hides. */
+    private fun bindMediaRow(m: MediaStore.Item, renditions: List<MediaStore.Item> = listOf(m)): View {
         val row = layoutInflater.inflate(R.layout.item_media, sheetContainer, false)
         row.findViewById<TextView>(R.id.mLabel).text =
             "${m.label.ifEmpty { m.kind }}  ·  ${m.kind}"
         val sizeLine = row.findViewById<TextView>(R.id.mSize)
-        if (m.byteHint > 0) {
-            sizeLine.text = "📦 ~${Downloader.humanSize(m.byteHint)}"
+        val info = ArrayList<String>()
+        if (m.byteHint > 0) info.add("📦 ~${Downloader.humanSize(m.byteHint)}")
+        if (renditions.size > 1) {
+            info.add("🔗 ${renditions.size} รายการ: " + renditions.joinToString(", ") { MediaStore.renditionTag(it) })
+        }
+        if (info.isNotEmpty()) {
+            sizeLine.text = info.joinToString("  ·  ")
             sizeLine.visibility = View.VISIBLE
         }
         loadThumb(row.findViewById<ImageView>(R.id.mThumb), row.findViewById<TextView>(R.id.mPosterLabel), m.poster)
@@ -1115,7 +1126,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
         if (StreamDownloadService.activeJobs().size != sheetLastActive ||
-            MediaStore.list().size != sheetFoundCount
+            MediaStore.clipGroups(MediaStore.list()).size != sheetFoundCount
         ) renderSheet()
     }
 
@@ -1185,9 +1196,13 @@ class MainActivity : AppCompatActivity() {
         }
 
     /** v1.9.38: the rows of the พบวิดีโอ tab that have a download button
-     *  (same slice the list shows; embed pages and blob: URLs have none). */
+     *  (same slice the list shows; embed pages and blob: URLs have none).
+     *  v1.9.40: group renditions first and cap at 15 clips - a 15-link cap
+     *  cut off the 4th clip of a multi-clip post. */
     private fun downloadableFound(items: List<MediaStore.Item>): List<MediaStore.Item> =
-        items.take(15).filter { it.kind != "embed" && !it.url.startsWith("blob:") }
+        MediaStore.onePerClip(items)
+            .filter { it.kind != "embed" && !it.url.startsWith("blob:") }
+            .take(15)
 
     private fun ensureStoragePermission() {
         if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) {
@@ -1235,7 +1250,9 @@ class MainActivity : AppCompatActivity() {
      *  is already running, paused or queued is skipped - the stream service
      *  has no URL dedupe of its own. v1.9.39: one X clip is listed once per
      *  rendition, so start one job per clip (master playlist / largest
-     *  rendition); skip the whole clip if any of its links is busy. */
+     *  rendition); skip the whole clip if any of its links is busy.
+     *  v1.9.40: only the clips of the page the user is on, and clips that were
+     *  already downloaded are skipped (their row button says โหลดอีกครั้ง). */
     private fun downloadAllFound() {
         val items = downloadableFound(MediaStore.ordered(MediaStore.list()))
         if (items.isEmpty()) {
@@ -1243,22 +1260,37 @@ class MainActivity : AppCompatActivity() {
             return
         }
         ensureStoragePermission()
+        val current = try { web.url ?: "" } catch (_: Throwable) { "" }
+        val here = items.filter { MediaStore.onPage(it.page, current) }
+        // page unknown / no clip recorded for it -> keep the whole list usable
+        val scope = if (here.isNotEmpty()) here else items
         val busy = (DownloadJobs.active().map { it.url } + PausedJobs.all().map { it.url }).toSet()
-        val busyKeys = items.filter { it.url in busy }.map { MediaStore.clipKeyOf(it.url) }.toSet()
-        val clips = MediaStore.onePerClip(items.filter { MediaStore.clipKeyOf(it.url) !in busyKeys })
+        val busyKeys = scope.filter { it.url in busy }.map { MediaStore.clipKeyOf(it.url) }.toSet()
+        val clips = MediaStore.onePerClip(scope.filter { MediaStore.clipKeyOf(it.url) !in busyKeys })
         var started = 0
+        var skippedDone = 0
         for (m in clips) {
+            if (m.downloaded) { skippedDone++; continue }
             if (startDownloadJob(m.url, m.title, m.page) == StartResult.STARTED) {
                 started++
                 markDownloaded(m.url)
             }
         }
-        FileLog.event("download_all_click", mapOf("found" to items.size, "clips" to clips.size, "started" to started))
-        FileLog.app("INFO", "dl", "download all: started $started of ${clips.size} clips (${items.size} links)")
+        val otherPage = items.size - scope.size
+        FileLog.event(
+            "download_all_click",
+            mapOf("found" to items.size, "clips" to clips.size, "started" to started,
+                "skipped_downloaded" to skippedDone, "skipped_other_page" to otherPage),
+        )
+        FileLog.app("INFO", "dl", "download all: started $started of ${clips.size} clips " +
+            "(${items.size} links, $skippedDone already downloaded, $otherPage other page)")
         Toast.makeText(
             this,
-            if (started > 0) getString(R.string.download_all_started, started)
-            else getString(R.string.download_all_none),
+            when {
+                started > 0 -> getString(R.string.download_all_started, started)
+                skippedDone > 0 -> getString(R.string.download_all_skipped, skippedDone)
+                else -> getString(R.string.download_all_none)
+            },
             Toast.LENGTH_SHORT,
         ).show()
         if (sheetDialog?.isShowing == true) renderSheet()

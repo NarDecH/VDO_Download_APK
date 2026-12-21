@@ -143,6 +143,40 @@ class MediaStoreTest {
         assertTrue(MediaStore.clipKeyOf(urls[1]) != MediaStore.clipKeyOf(urls[3]))
     }
 
+    // ------------------------------ v1.9.40 clip groups + current-page match
+
+    @Test
+    fun `clipGroups keeps every rendition and puts the best first`() {
+        val urls = listOf(
+            "https://video.twimg.com/amplify_video/2131794233157660672/pl/avc1/480x270/HE0o_iUXrA7HgeRn.m3u8",
+            "https://video.twimg.com/amplify_video/2131794233157660672/pl/avc1/3840x2160/uKlCAv0mXkY3ASrq.m3u8",
+            "https://video.twimg.com/amplify_video/2131794233157660672/pl/Wmf52HeYe1-2LwTo.m3u8?tag=29&v=cfc",
+            "https://video.twimg.com/amplify_video/2131794209266892800/pl/glsgruMeJrL8QQyx.m3u8?tag=29&v=cfc",
+            "https://cdn.example.com/a.mp4",
+        )
+        val items = urls.map { MediaStore.Item(it, "m3u8", "x", "p", "T") }
+        val groups = MediaStore.clipGroups(items)
+        assertEquals(3, groups.size)
+        assertEquals(3, groups[0].size)
+        assertTrue(groups[0][0].url.contains("/pl/Wmf52HeYe1-2LwTo.m3u8"))
+        assertEquals(1, groups[1].size)
+        assertEquals(1, groups[2].size)
+        assertEquals("master", MediaStore.renditionTag(groups[0][0]))
+        assertEquals("3840×2160", MediaStore.renditionTag(groups[0][1]))
+        assertEquals("480×270", MediaStore.renditionTag(groups[0][2]))
+    }
+
+    @Test
+    fun `onPage compares origin and path ignoring query and trailing slash`() {
+        assertTrue(MediaStore.onPage("https://x.com/SpaceX/status/1", "https://x.com/SpaceX/status/1/?s=20"))
+        assertTrue(MediaStore.onPage("https://x.com/SpaceX/status/1", "https://x.com/SpaceX/status/1#top"))
+        assertFalse(MediaStore.onPage("https://x.com/SpaceX/status/1", "https://x.com/SpaceX/status/9"))
+        assertFalse(MediaStore.onPage("https://x.com/SpaceX/status/1", "https://x.com/home"))
+        assertFalse(MediaStore.onPage("https://a.com/x", "https://b.com/x"))
+        assertTrue("unknown item page keeps working", MediaStore.onPage("", "https://x.com/home"))
+        assertTrue("unknown current page keeps working", MediaStore.onPage("https://x.com/a", ""))
+    }
+
     // ---------------------- v1.9.35 downloaded links (โหลดอีกครั้ง button)
 
     @Test

@@ -527,8 +527,15 @@ class Api:
         _APP.show_control()
 
     def get_state(self) -> dict:
+        # v1.9.40: the Control Center needs the current page URL to show and
+        # download only the clips of the page the user is on
+        try:
+            current_url = _APP.browser.get_current_url() or ""
+        except Exception:
+            current_url = ""
         return {
             "version": APP_VERSION,
+            "current_url": current_url,
             "app_name": APP_NAME,
             "settings": public_settings(),
             "ytdlp_version": _APP.engines.ytdlp_version,

@@ -16,7 +16,8 @@
     <string name="download_again">🔁 โหลดอีกครั้ง</string>
     <!-- v1.9.38: one chip downloads every clip on the พบวิดีโอ tab -->
     <string name="download_all">⬇ ดาวน์โหลดทั้งหมด</string>
-    <string name="download_all_started">เริ่มดาวน์โหลดทั้งหมด %1$d รายการ — ดูความคืบหน้าในแถบแจ้งเตือน</string>
+    <string name="download_all_started">เริ่มดาวน์โหลดทั้งหมด %1$d คลิป — ดูความคืบหน้าในแถบแจ้งเตือน</string>
+    <string name="download_all_skipped">ข้าม %1$d คลิปที่โหลดแล้ว — ไม่มีคลิปใหม่ในหน้านี้</string>
     <string name="download_all_none">ไม่มีรายการที่ดาวน์โหลดได้ในหน้านี้</string>
     <string name="copy_link">คัดลอกลิงก์</string>
     <string name="open_embed">🌐 เปิดหน้า embed</string>
