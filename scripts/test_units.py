@@ -1816,9 +1816,12 @@ def test_job_card_clip_name_and_emulator_preflight() -> bool:
     assert "waiting for a responsive emulator shell" in sh
     assert "getprop ro.build.version.sdk" in sh and "pm path android" in sh
     assert "connectedDebugAndroidTest" in sh
-    if _shutil.which("bash"):
-        r = _sp.run(["bash", "-n", e2e_sh], capture_output=True, text=True)
-        assert r.returncode == 0, r.stderr[-300:]
+    bash = _shutil.which("bash") or ""
+    # On Windows CI "bash" can be the WSL stub (prints to stdout, exits
+    # non-zero) - only trust a real Git/MSYS bash there
+    if bash and (os.name != "nt" or "git" in bash.lower()):
+        r = _sp.run([bash, "-n", e2e_sh], capture_output=True, text=True)
+        assert r.returncode == 0, (r.stderr or r.stdout or "bash -n failed")[-300:]
     gradle = open(os.path.join(here, "android", "app", "build.gradle.kts"), encoding="utf-8").read()
     assert "timeOutInMs = 120_000" in gradle, "ddmlib timeout must fit a TCG emulator"
     try:
