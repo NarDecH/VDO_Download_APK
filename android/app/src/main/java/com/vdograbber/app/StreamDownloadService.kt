@@ -578,7 +578,9 @@ class StreamDownloadService : Service() {
 
     override fun onDestroy() {
         isRunning = false
-        DownloadJobs.clear() // service dead -> nothing is running anymore
+        // v1.9.42: keep cancel/pause flags - the worker still finishing a
+        // killed engine must report download_cancel / paused, not an error
+        DownloadJobs.clearActive()
         scope.cancel()
         super.onDestroy()
     }

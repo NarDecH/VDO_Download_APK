@@ -214,7 +214,13 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }, android.content.IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),
-            Context.RECEIVER_NOT_EXPORTED)
+            // v1.9.42: DownloadManager's completion broadcast comes from the
+            // downloads provider (its own app UID, not system uid), so a
+            // RECEIVER_NOT_EXPORTED receiver never gets it on Android 14+
+            // (MediaPipelineE2E: direct .mp4 finished, no download_done was
+            // logged). Exported is safe: logDirectOutcome ignores any id that
+            // is not ours or not in a terminal state.
+            Context.RECEIVER_EXPORTED)
 
         // yt-dlp + ffmpeg init for on-device stream downloads (async, engine
         // is installed into files/ on first launch - docs/plan-android-hls.md)
@@ -1155,6 +1161,9 @@ class MainActivity : AppCompatActivity() {
      */
     private fun logDirectOutcome(id: Long, url: String) {
         val r = Downloader.resultOf(this, id) ?: return
+        // v1.9.42: only a finished job may log an outcome + be forgotten - a
+        // still-running job (or a spoofed broadcast) must not close it
+        if (!r.terminal) return
         if (r.ok && r.bytes <= 0L) {
             // v1.9.28: DownloadManager can report SUCCESSFUL for an empty
             // payload - that is not a usable video, so name it as a failure

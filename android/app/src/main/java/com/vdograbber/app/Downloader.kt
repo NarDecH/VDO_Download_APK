@@ -223,19 +223,26 @@ object Downloader {
         val total: Long,
         val reason: Int,
         val name: String,
+        /** v1.9.42: true only for SUCCESSFUL/FAILED - a still-running job
+         *  must not be closed by an early or spoofed completion broadcast. */
+        val terminal: Boolean,
     )
 
     fun resultOf(ctx: Context, id: Long): DirectResult? = try {
         val dm = ctx.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
         dm.query(DownloadManager.Query().setFilterById(id))?.use { c ->
-            if (!c.moveToFirst()) null else DirectResult(
-                ok = c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)) ==
-                    DownloadManager.STATUS_SUCCESSFUL,
-                bytes = c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)),
-                total = c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)),
-                reason = c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON)),
-                name = c.getString(c.getColumnIndexOrThrow(DownloadManager.COLUMN_TITLE)).orEmpty(),
-            )
+            if (!c.moveToFirst()) null else {
+                val status = c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+                DirectResult(
+                    ok = status == DownloadManager.STATUS_SUCCESSFUL,
+                    bytes = c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)),
+                    total = c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)),
+                    reason = c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON)),
+                    name = c.getString(c.getColumnIndexOrThrow(DownloadManager.COLUMN_TITLE)).orEmpty(),
+                    terminal = status == DownloadManager.STATUS_SUCCESSFUL ||
+                        status == DownloadManager.STATUS_FAILED,
+                )
+            }
         }
     } catch (e: Exception) {
         FileLog.app("ERROR", "dl", "download status query failed: $e")

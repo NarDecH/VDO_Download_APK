@@ -74,6 +74,22 @@ class DownloadJobsTest {
         assertFalse(DownloadJobs.consumeCancelled("aaa")) // flags wiped too
     }
 
+    @Test
+    fun `clearActive keeps cancel and pause flags for the finishing worker`() {
+        DownloadJobs.register("aaa", "http://x/a.m3u8", "A")
+        DownloadJobs.markCancelled("aaa")
+        DownloadJobs.register("bbb", "http://x/b.m3u8", "B")
+        DownloadJobs.markPaused("bbb")
+        DownloadJobs.clearActive()
+        assertEquals(0, DownloadJobs.count())
+        assertEquals(-1, DownloadJobs.currentPercent())
+        // v1.9.42: the service is destroyed on the last cancel while the
+        // worker still has to report download_cancel / paused
+        assertTrue(DownloadJobs.consumeCancelled("aaa"))
+        assertTrue(DownloadJobs.consumePaused("bbb"))
+        assertFalse(DownloadJobs.consumeCancelled("aaa"))
+    }
+
     // ---- v1.7.0: หยุดพัก (pause) mirrors the cancel one-shot semantics ----
 
     @Test

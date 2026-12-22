@@ -57,15 +57,16 @@ StreamDownloadService (Foreground service, ใหม่)
 - ✅ ขั้น 2: `StreamDownloadService` (foreground dataSync, progress + ยกเลิก, publish MediaStore)
 - ✅ ขั้น 3: `tryDownload` เลือกเอนจินอัตโนมัติ; `StreamArgs` (JVM-testable) + `StreamArgsTest`
 - ✅ ขั้น 4: ไม่เพิ่มสิทธิ์ runtime ใหม่ (มี FOREGROUND_SERVICE + FOREGROUND_SERVICE_DATA_SYNC)
-- ⏳ ขั้น 5: ทดสอบบนอุปกรณ์จริง/emulator — **เหลืออยู่** (checklist ด้านล่าง)
+- 🟡 ขั้น 5: E2E อัตโนมัติใน `MediaPipelineE2E` ครอบ m3u8/mp4 + progress + cancel แล้ว (รันผ่านบน emulator API 36); เหลือเช็คบนมือถือจริง (checklist ด้านล่าง)
 - ✅ ขั้น 6: ปุ่มบำรุงรักษาเอนจินใน LogsActivity (ตรวจเวอร์ชัน / `updateYoutubeDL`)
 
 ### Checklist ทดสอบบนอุปกรณ์ (ขั้น 5)
-- [ ] เปิดแอปครั้งแรก: log `engine_ready` ปรากฏ, ปุ่มตรวจเวอร์ชันใน Logs แสดงหมายเลข
-- [ ] เปิดหน้าที่มี m3u8 → กดดาวน์โหลด → notification ขึ้น % และยกเลิกได้
-- [ ] ไฟล์จบลง Downloads/VDOGrabber (ผ่าน MediaStore) และเปิดจากแอปไฟล์ได้
+- [x] เปิดแอปครั้งแรก: log `engine_ready` ปรากฏ (E2E: `MediaPipelineE2E` รอ event นี้ทุกรอบ), ปุ่มตรวจเวอร์ชันใน Logs แสดงหมายเลข
+- [x] เปิดหน้าที่มี m3u8 → ดาวน์โหลด → มี event `download_progress` + เปอร์เซ็นต์ระหว่างทำงาน + notification (เมื่อได้รับอนุญาตแจ้งเตือน) และยกเลิกได้ (E2E: `m3u8ThroughEngineReportsProgressVerifiesAndPublishes`, `m3u8DownloadCanBeCancelled` → `download_cancel`, ไม่มี publish)
+- [x] ไฟล์จบลง Downloads/VDOGrabber (ผ่าน MediaStore) — E2E ตรวจ row + video stream; ส่วน mp4 ตรงตรวจผ่าน DownloadManager (`mp4ThroughDownloadManagerPublishesFileAndEvents`)
 - [ ] ปุ่มอัปเดตเอนจินรายงานเวอร์ชันใหม่ถ้ามี
-- [ ] เช็คขนาด APK ก่อน/หลัง (คาด +~120MB จาก library+ffmpeg aar) — ถ้าโตเกิน พิจารณา ABI splits
+- [ ] เปิดไฟล์จาก notification/แอปไฟล์บนมือถือจริง
+- [ ] เช็คขนาด APK ก่อน/หลัง (คาด +~120MB จาก library+ffmpeg aar) — ABI splits เปิดแล้วใน `build.gradle.kts`
 
 ## ความเสี่ยง
 

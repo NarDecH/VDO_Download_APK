@@ -64,6 +64,15 @@ object DownloadJobs {
         pausedPids.clear()
     }
 
+    /** v1.9.42: drop the active list but KEEP the one-shot cancel/pause
+     *  flags. Cancelling the LAST running job stops the service at once, so
+     *  onDestroy runs while the worker is still finishing the killed engine -
+     *  wiping the flags there turned a real cancel into a fake
+     *  download_error "CanceledException" (caught by MediaPipelineE2E). */
+    fun clearActive() {
+        jobs.clear()
+    }
+
     /** Active jobs, oldest first (stable order in the downloading tab). */
     fun active(): List<Job> = jobs.values.sortedBy { it.startedAt }
 
