@@ -1804,10 +1804,21 @@ def test_job_card_clip_name_and_emulator_preflight() -> bool:
         "job card must fall back to the page title"
     assert "name || j.url.slice(0,80)" in ui, "job card must still fall back to the URL"
     yml = open(os.path.join(here, ".github", "workflows", "android.yml"), encoding="utf-8").read()
-    assert yml.count("waiting for a responsive emulator shell") == 3, \
-        "all three E2E attempts need the shell pre-flight"
+    # v1.9.41 fix: android-emulator-runner runs each line of `script:` in its
+    # own `sh -c`, so the pre-flight loop must be a repo script called on ONE line
+    e2e_call = 'bash "$GITHUB_WORKSPACE/scripts/ci_emulator_e2e.sh"'
+    assert yml.count(e2e_call) == 3, "all three E2E attempts must call the pre-flight script"
     assert yml.count("timeout-minutes: 25") == 3, "each E2E attempt gets a time bound"
-    assert yml.count("getprop ro.build.version.sdk") == 3
+    import shutil as _shutil
+    import subprocess as _sp
+    e2e_sh = os.path.join(here, "scripts", "ci_emulator_e2e.sh")
+    sh = open(e2e_sh, encoding="utf-8").read()
+    assert "waiting for a responsive emulator shell" in sh
+    assert "getprop ro.build.version.sdk" in sh and "pm path android" in sh
+    assert "connectedDebugAndroidTest" in sh
+    if _shutil.which("bash"):
+        r = _sp.run(["bash", "-n", e2e_sh], capture_output=True, text=True)
+        assert r.returncode == 0, r.stderr[-300:]
     gradle = open(os.path.join(here, "android", "app", "build.gradle.kts"), encoding="utf-8").read()
     assert "timeOutInMs = 120_000" in gradle, "ddmlib timeout must fit a TCG emulator"
     try:
@@ -1819,7 +1830,8 @@ def test_job_card_clip_name_and_emulator_preflight() -> bool:
     e2e = [s for s in steps if s.get("id") in ("e2e1", "e2e2", "e2e3")]
     assert len(e2e) == 3 and all(s.get("timeout-minutes") == 25 for s in e2e), \
         "E2E steps must be bounded"
-    assert all("waiting for a responsive emulator shell" in s["with"]["script"] for s in e2e)
+    assert all(s["with"]["script"].strip() == e2e_call for s in e2e), \
+        "E2E script must be one line (the runner executes each line in its own sh)"
 
     # run the real renderDownloads() from index.html in node with DOM stubs
     import shutil

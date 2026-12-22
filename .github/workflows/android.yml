@@ -137,30 +137,9 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 600
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none -camera-front none
-          script: |
-            set -e
-            ADB="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}/platform-tools/adb"
-            ready=0
-            for i in $(seq 1 12); do
-              level=$(timeout 20 "$ADB" -s emulator-5554 shell getprop ro.build.version.sdk 2>/dev/null | tr -d '\r\n' || true)
-              if [ -n "$level" ] && [ "$level" -ge 26 ] 2>/dev/null && \
-                 timeout 20 "$ADB" -s emulator-5554 shell pm path android >/dev/null 2>&1; then
-                echo "emulator ready: API level $level"
-                ready=1
-                break
-              fi
-              echo "waiting for a responsive emulator shell (try $i, level=${level:-none})"
-              sleep 5
-            done
-            if [ "$ready" != "1" ]; then
-              echo "::warning::emulator ADB shell unresponsive (infra flake) - failing this attempt fast"
-              exit 1
-            fi
-            chmod +x "$GITHUB_WORKSPACE/android/gradlew"
-            # v1.1.9: full connectedDebugAndroidTest now also runs the
-            # DownloadCleanerE2E delete tests (MediaStore / raw file /
-            # real DownloadManager download -> delete -> assert gone)
-            cd "$GITHUB_WORKSPACE/android" && ./gradlew --no-daemon --stacktrace connectedDebugAndroidTest
+          # single line on purpose: the action runs each line in its own
+          # `sh -c`, so loops/if blocks must live in the script file
+          script: bash "$GITHUB_WORKSPACE/scripts/ci_emulator_e2e.sh"
 
       - name: E2E on emulator (attempt 2 - fresh emulator after infra flake)
         id: e2e2
@@ -179,27 +158,9 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 600
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none -camera-front none
-          script: |
-            set -e
-            ADB="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}/platform-tools/adb"
-            ready=0
-            for i in $(seq 1 12); do
-              level=$(timeout 20 "$ADB" -s emulator-5554 shell getprop ro.build.version.sdk 2>/dev/null | tr -d '\r\n' || true)
-              if [ -n "$level" ] && [ "$level" -ge 26 ] 2>/dev/null && \
-                 timeout 20 "$ADB" -s emulator-5554 shell pm path android >/dev/null 2>&1; then
-                echo "emulator ready: API level $level"
-                ready=1
-                break
-              fi
-              echo "waiting for a responsive emulator shell (try $i, level=${level:-none})"
-              sleep 5
-            done
-            if [ "$ready" != "1" ]; then
-              echo "::warning::emulator ADB shell unresponsive (infra flake) - failing this attempt fast"
-              exit 1
-            fi
-            chmod +x "$GITHUB_WORKSPACE/android/gradlew"
-            cd "$GITHUB_WORKSPACE/android" && ./gradlew --no-daemon --stacktrace connectedDebugAndroidTest
+          # single line on purpose: the action runs each line in its own
+          # `sh -c`, so loops/if blocks must live in the script file
+          script: bash "$GITHUB_WORKSPACE/scripts/ci_emulator_e2e.sh"
 
       - name: E2E on emulator (attempt 3 - fresh emulator after infra flake)
         id: e2e3
@@ -214,27 +175,9 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 600
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none -camera-front none
-          script: |
-            set -e
-            ADB="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}/platform-tools/adb"
-            ready=0
-            for i in $(seq 1 12); do
-              level=$(timeout 20 "$ADB" -s emulator-5554 shell getprop ro.build.version.sdk 2>/dev/null | tr -d '\r\n' || true)
-              if [ -n "$level" ] && [ "$level" -ge 26 ] 2>/dev/null && \
-                 timeout 20 "$ADB" -s emulator-5554 shell pm path android >/dev/null 2>&1; then
-                echo "emulator ready: API level $level"
-                ready=1
-                break
-              fi
-              echo "waiting for a responsive emulator shell (try $i, level=${level:-none})"
-              sleep 5
-            done
-            if [ "$ready" != "1" ]; then
-              echo "::warning::emulator ADB shell unresponsive (infra flake) - failing this attempt fast"
-              exit 1
-            fi
-            chmod +x "$GITHUB_WORKSPACE/android/gradlew"
-            cd "$GITHUB_WORKSPACE/android" && ./gradlew --no-daemon --stacktrace connectedDebugAndroidTest
+          # single line on purpose: the action runs each line in its own
+          # `sh -c`, so loops/if blocks must live in the script file
+          script: bash "$GITHUB_WORKSPACE/scripts/ci_emulator_e2e.sh"
 
       - name: E2E gate (fail if all emulator attempts failed)
         if: steps.e2e1.outcome == 'failure' && steps.e2e2.outcome != 'success' && steps.e2e3.outcome != 'success'
