@@ -334,10 +334,14 @@ function renderDownloads(list){
   document.getElementById('nDl').textContent = act ? '('+act+')' : '';
   const el = document.getElementById('dlList');
   if (!list.length){ el.innerHTML = '<div class="empty">ยังไม่มีการดาวน์โหลด — วาง URL ด้านบน หรือกดปุ่ม ⬇ บนแถบเครื่องมือในหน้าเว็บ</div>'; return; }
-  el.innerHTML = list.slice().reverse().map(j => `
+  el.innerHTML = list.slice().reverse().map(j => {
+    // v1.9.41: job cards show the clip/page title; X puts the unread count
+    // in document.title ("(2) SpaceX on X: ...") - drop that prefix
+    const name = String(j.title || j.page_title || '').replace(/^\(\d+\)\s*/, '');
+    return `
   <div class="card">
     <div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline">
-      <b style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(j.title || j.url.slice(0,80))}</b>
+      <b style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${esc(j.page_title||'')}">${esc(name || j.url.slice(0,80))}</b>
       <span class="badge st-${j.status}">${j.status==='fallback'?'ลองแหล่งอื่น…':j.status}</span>
     </div>
     <div class="url">${esc(j.url)}</div>
@@ -356,7 +360,7 @@ function renderDownloads(list){
       <button class="act" style="padding:3px 10px" onclick="py().download_open_folder('${j.id}')">📂 โฟลเดอร์</button>
       <button class="act red" style="padding:3px 10px" onclick="askDelete('${j.id}')">🗑 ลบไฟล์</button>`:''}
     </div>
-  </div>`).join('');
+  </div>`;}).join('');
 }
 
 function fmtBytes(n){ if(!n) return ''; const u=['B','KB','MB','GB']; let i=0; while(n>=1024&&i<3){n/=1024;i++} return n.toFixed(i?1:0)+' '+u[i]; }

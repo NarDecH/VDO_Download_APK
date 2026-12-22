@@ -1789,6 +1789,74 @@ console.log(JSON.stringify({
     return True
 
 
+def test_job_card_clip_name_and_emulator_preflight() -> bool:
+    """v1.9.41: job cards show the page title (clip name) instead of the raw
+    playlist URL, and the Android CI E2E attempts wait for a responsive
+    emulator shell with a longer ddmlib timeout."""
+    from core.downloader import Job
+    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    j = Job("https://video.twimg.com/amplify_video/1/pl/a.m3u8", kind="hls",
+            page_title='SpaceX on X: "clip"')
+    pub = j.public()
+    assert pub["page_title"] == 'SpaceX on X: "clip"', pub.get("page_title")
+    ui = open(os.path.join(here, "app", "ui", "index.html"), encoding="utf-8").read()
+    assert "const name = String(j.title || j.page_title || '').replace(" in ui, \
+        "job card must fall back to the page title"
+    assert "name || j.url.slice(0,80)" in ui, "job card must still fall back to the URL"
+    yml = open(os.path.join(here, ".github", "workflows", "android.yml"), encoding="utf-8").read()
+    assert yml.count("waiting for a responsive emulator shell") == 3, \
+        "all three E2E attempts need the shell pre-flight"
+    assert yml.count("timeout-minutes: 25") == 3, "each E2E attempt gets a time bound"
+    assert yml.count("getprop ro.build.version.sdk") == 3
+    gradle = open(os.path.join(here, "android", "app", "build.gradle.kts"), encoding="utf-8").read()
+    assert "timeOutInMs = 120_000" in gradle, "ddmlib timeout must fit a TCG emulator"
+    try:
+        import yaml
+    except ImportError:
+        return True
+    doc = yaml.safe_load(yml)
+    steps = doc["jobs"]["build"]["steps"]
+    e2e = [s for s in steps if s.get("id") in ("e2e1", "e2e2", "e2e3")]
+    assert len(e2e) == 3 and all(s.get("timeout-minutes") == 25 for s in e2e), \
+        "E2E steps must be bounded"
+    assert all("waiting for a responsive emulator shell" in s["with"]["script"] for s in e2e)
+
+    # run the real renderDownloads() from index.html in node with DOM stubs
+    import shutil
+    import subprocess
+    import json as _json
+    node = shutil.which("node")
+    if not node:
+        return True
+    start = ui.index("function renderDownloads(list){")
+    end = ui.index("\nfunction ", start + 10)
+    driver = r"""
+const ids = {};
+const mk = () => ({childNodes:[{nodeValue:0}], textContent:'', innerHTML:''});
+global.document = { getElementById: id => ids[id] || (ids[id] = mk()) };
+global.state = { downloads: [] };
+global.fmtBytes = n => (n ? n + ' B' : '');
+global.esc = s => String(s == null ? '' : s);
+global.friendlyError = e => e;
+""" + ui[start:end] + r"""
+renderDownloads([
+  {id:'a', url:'https://video.twimg.com/amplify_video/1/pl/x.m3u8', status:'running', percent:1, title:'', page_title:'(2) SpaceX on X: "clip" / X'},
+  {id:'b', url:'https://cdn.example.com/b.mp4', status:'done', percent:100, title:'My Title', page_title:'ignored'},
+  {id:'c', url:'https://cdn.example.com/c.mp4', status:'queued', percent:0, title:'', page_title:''},
+]);
+console.log(JSON.stringify({ html: ids['dlList'].innerHTML }));
+"""
+    out = subprocess.run([node], input=driver, capture_output=True, text=True,
+                         encoding="utf-8", timeout=30)
+    assert out.returncode == 0, out.stderr[-400:]
+    html = _json.loads(out.stdout.strip().splitlines()[-1])["html"]
+    assert '>SpaceX on X: "clip" / X</b>' in html, "card must show the page title without X's (N) prefix"
+    assert ">(2)" not in html, "the unread-count prefix must not reach the card"
+    assert ">My Title</b>" in html, "an explicit job title still wins"
+    assert ">https://cdn.example.com/c.mp4</b>" in html, "no title -> URL fallback stays"
+    return True
+
+
 def test_updater_asset_selection_and_swap_bat() -> bool:
     """The updater targets the same asset name CI attaches and writes a swap
     .bat that replaces the frozen exe then restarts it."""
@@ -2034,6 +2102,7 @@ def main() -> int:
         "download_merge_path_guard": test_download_merge_path_and_shared_folder_guard,
         "download_all_one_per_clip": test_download_all_picks_one_per_clip,
         "detected_list_one_card_per_clip": test_detected_list_one_card_per_clip,
+        "job_card_clip_name_and_e2e_preflight": test_job_card_clip_name_and_emulator_preflight,
         "updater_asset_and_swap": test_updater_asset_selection_and_swap_bat,
         "updater_swap_choreography": test_updater_swap_choreography_sandbox,
         "updater_mock_flow": test_updater_mock_flow,

@@ -40,6 +40,14 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    // v1.9.41: the CI emulator runs without KVM (TCG), so its ADB shell can
+    // answer slower than ddmlib's default timeout ("ShellCommandUnresponsive
+    // Exception getting properties" -> "Unknown API Level" -> connected tests
+    // find 0 compatible devices, v1.9.39 tag). AGP applies this timeout to
+    // ddmlib (DdmPreferences.setTimeOut) for install and connected tests.
+    installation {
+        timeOutInMs = 120_000
+    }
     packaging {
         resources.excludes += "META-INF/*"
         // youtubedl-android exec()s the python/ffmpeg binaries it ships, so

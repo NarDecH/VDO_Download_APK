@@ -358,6 +358,9 @@ class Job:
             "total": self.total, "filepath": self.filepath, "error": self.error,
             "created": self.created, "finished": self.finished, "out_dir": self.out_dir,
             "ext": self.ext, "title_base": self.title_base,
+            # v1.9.41: the page a link came from names the clip on the job card
+            # (list downloads send page_title only, so title was empty -> URL)
+            "page_title": self.page_title,
             "login_required": self.login_required,
         }
 
