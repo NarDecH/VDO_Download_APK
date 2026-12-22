@@ -66,11 +66,23 @@ a{color:#7fb3ff}
 <!-- timeline:start -->
 <div class="release">
   <div class="vhead">
-    <span class="vtag">v1.9.41</span>
+    <span class="vtag">v1.9.42</span>
     <span class="vtag-latest">LATEST</span>
     <span class="vdate">22 ธันวาคม 2026</span>
     <span style="flex:1"></span>
     <a class="vtag" style="background:var(--grn);font-size:13px;text-decoration:none" href="index.html">⬇ ดาวน์โหลด</a>
+  </div>
+  <h3>การเปลี่ยนแปลง <span class="en">Changes</span></h3>
+  <ul>
+    <li>เพิ่ม E2E อัตโนมัติ (<code>MediaPipelineE2E</code>) ที่เสิร์ฟ mp4/m3u8 จาก local server ในตัวเทสต์: mp4 ผ่าน DownloadManager และ m3u8 ผ่านเอนจิน ตรวจไฟล์, event (<code>download_queued</code>, <code>download_progress</code>, <code>download_verify</code>, <code>download_published</code>, <code>download_done</code>), ความคืบหน้า และการยกเลิก (<code>download_cancel</code>)</li>
+    <li>แก้: ยกเลิกงานดาวน์โหลดสตรีมสุดท้ายแล้วรายงานเป็น error "CanceledException" แทน <code>download_cancel</code> (ธงยกเลิก/พักถูกล้างตอน service หยุด)</li>
+    <li>แก้: Android 14+ ไม่ได้รับ broadcast DownloadManager จบงาน (receiver ไม่ exported) ทำให้ไฟล์ mp4 ตรงไม่ log <code>download_done</code> และหน้า player ปลอมไม่ถูกส่งต่อเอนจิน — เปิดรับ broadcast และไม่ปิดงานที่ยังไม่จบจาก broadcast มาก่อน/ปลอม</li>
+  </ul>
+</div>
+<div class="release">
+  <div class="vhead">
+    <span class="vtag">v1.9.41</span>
+    <span class="vdate">22 ธันวาคม 2026</span>
   </div>
   <h3>การเปลี่ยนแปลง <span class="en">Changes</span></h3>
   <ul>
@@ -1069,7 +1081,7 @@ a{color:#7fb3ff}
 <p class="sub" style="margin-top:26px">ประวัติครบทุกเวอร์ชัน (Markdown): <a href="changelog.md">changelog.md</a> · ดาวน์โหลดรุ่นเก่าได้ที่ <a href="https://github.com/NarDecH/VDO_Download_APK/releases">Releases</a></p>
 
 </div>
-<footer><div class="wrap">VDO Grabber v1.9.41 · <a href="readme.html">README</a> · <a href="research.html">RESEARCH</a> ·
+<footer><div class="wrap">VDO Grabber v1.9.42 · <a href="readme.html">README</a> · <a href="research.html">RESEARCH</a> ·
 <a href="https://github.com/NarDecH/VDO_Download_APK/releases">Releases</a></div></footer>
 
 <script>

@@ -2,6 +2,14 @@
 
 รูปแบบอ้างอิง [Keep a Changelog](https://keepachangelog.com/th/1.1.0/) และใช้ [Semantic Versioning](https://semver.org/th/)
 
+## [1.9.42] — 2026-12-22
+
+### การเปลี่ยนแปลง
+- เพิ่ม E2E อัตโนมัติ (`MediaPipelineE2E`) ที่เสิร์ฟ mp4/m3u8 จาก local server ในตัวเทสต์: mp4 ผ่าน DownloadManager และ m3u8 ผ่านเอนจิน ตรวจไฟล์, event (`download_queued`, `download_progress`, `download_verify`, `download_published`, `download_done`), ความคืบหน้า และการยกเลิก (`download_cancel`)
+- แก้: ยกเลิกงานดาวน์โหลดสตรีมสุดท้ายแล้วรายงานเป็น error "CanceledException" แทน `download_cancel` (ธงยกเลิก/พักถูกล้างตอน service หยุด)
+- แก้: Android 14+ ไม่ได้รับ broadcast DownloadManager จบงาน (receiver ไม่ exported) ทำให้ไฟล์ mp4 ตรงไม่ log `download_done` และหน้า player ปลอมไม่ถูกส่งต่อเอนจิน — เปิดรับ broadcast และไม่ปิดงานที่ยังไม่จบจาก broadcast มาก่อน/ปลอม
+
+
 ## [1.9.41] — 2026-12-22
 
 ### การเปลี่ยนแปลง
