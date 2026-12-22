@@ -26,4 +26,32 @@ chmod +x "$GITHUB_WORKSPACE/android/gradlew"
 # v1.1.9: full connectedDebugAndroidTest now also runs the
 # DownloadCleanerE2E delete tests (MediaStore / raw file /
 # real DownloadManager download -> delete -> assert gone)
-cd "$GITHUB_WORKSPACE/android" && exec ./gradlew --no-daemon --stacktrace connectedDebugAndroidTest
+cd "$GITHUB_WORKSPACE/android"
+set +e
+./gradlew --no-daemon --stacktrace connectedDebugAndroidTest
+rc=$?
+set -e
+if [ "$rc" != "0" ]; then
+  # v1.9.43: gradle only prints "There were failing tests" - name the failing
+  # test + assertion from the JUnit XML so the CI log shows the real cause
+  python3 - <<'PY' || true
+import glob, xml.etree.ElementTree as ET
+files = glob.glob("app/build/outputs/androidTest-results/connected/debug/*.xml")
+print("androidTest XML reports:", files)
+for f in files:
+    try:
+        root = ET.parse(f).getroot()
+    except Exception as e:
+        print("cannot parse", f, e)
+        continue
+    for tc in root.iter("testcase"):
+        for tag in ("failure", "error"):
+            node = tc.find(tag)
+            if node is not None:
+                print("FAILED TEST:", tc.get("classname"), tc.get("name"))
+                print("  message:", (node.get("message") or "")[:600])
+                for line in (node.text or "").strip().splitlines()[:20]:
+                    print("    " + line)
+PY
+  exit "$rc"
+fi
