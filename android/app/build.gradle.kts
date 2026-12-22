@@ -68,7 +68,7 @@ kotlin {
 dependencies {
     // 1.19.1 requires minCompileSdk 37 (issue #11, step B); only FileProvider,
     // ContextCompat and NotificationCompat are used, so the API surface is stable.
-    implementation("androidx.core:core-ktx:1.19.1")
+    implementation("androidx.core:core-ktx:1.20.0")
     implementation("androidx.appcompat:appcompat:1.8.0")
     implementation("com.google.android.material:material:1.14.0")
     // yt-dlp engine on-device (HLS/DASH + every yt-dlp-supported site).
