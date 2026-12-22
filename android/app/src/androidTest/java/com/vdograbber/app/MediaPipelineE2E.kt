@@ -265,15 +265,17 @@ class MediaPipelineE2E {
                 Downloader.enqueue(ctx, url, title))
             assertTrue(
                 "the service must start the job\n${logTail()}",
-                waitFor(60_000) {
+                waitFor(120_000) {
                     eventsFor(from, url, "download_start").isNotEmpty() &&
                         StreamDownloadService.activeJobs().any { it.url == url }
                 },
             )
             pid = StreamDownloadService.activeJobs().first { it.url == url }.pid
+            // CI TCG emulators take ~80s from download_start to the first
+            // progress event, so wait well past that.
             assertTrue(
                 "the job must report progress before the cancel\n${logTail()}",
-                waitFor(60_000) {
+                waitFor(240_000) {
                     eventsFor(from, url, "download_progress").isNotEmpty() ||
                         StreamDownloadService.activeJobs().any { it.url == url && it.percent >= 0 }
                 },
@@ -282,7 +284,7 @@ class MediaPipelineE2E {
             StreamDownloadService.cancel(ctx, pid)
             assertTrue(
                 "cancel must log download_cancel($pid)\n${logTail()}",
-                waitFor(60_000) { eventsFor(from, url, "download_cancel").isNotEmpty() },
+                waitFor(120_000) { eventsFor(from, url, "download_cancel").isNotEmpty() },
             )
             assertEquals(
                 "download_cancel must name the cancelled pid",

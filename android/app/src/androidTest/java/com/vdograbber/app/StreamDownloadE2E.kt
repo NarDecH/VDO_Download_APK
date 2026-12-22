@@ -92,16 +92,22 @@ class StreamDownloadE2E {
                     .putExtra(StreamDownloadService.EXTRA_TITLE, title)
                     .putExtra(StreamDownloadService.EXTRA_PAGE_URL, url),
             )
+            // v1.9.42: scope every check to THIS job's events. events.jsonl
+            // survives across tests, and MediaPipelineE2E (runs before this
+            // class) logs download_done - matching the whole file let `done`
+            // go true on download_start alone, so the test closed its server
+            // before yt-dlp connected (hits=0, Connection refused).
+            val jobFrom = rawEvents().length
             val done = waitFor(300_000) {
-                val text = eventsText()
+                val text = eventsSince(jobFrom)
                 text.contains(url) && text.contains("\"download_done\"")
             }
-            val log = eventsText()
-            assertTrue("the server must have served the clip (hits=${hits.get()})", hits.get() > 0)
+            val log = eventsSince(jobFrom)
             assertTrue(
                 "the download must reach download_done\n--- events ---\n${log.takeLast(4000)}",
                 done,
             )
+            assertTrue("the server must have served the clip (hits=${hits.get()})", hits.get() > 0)
             assertTrue(
                 "the finished file must pass download_verify\n--- events ---\n${log.takeLast(4000)}",
                 log.contains("\"download_verify\""),
@@ -141,6 +147,12 @@ class StreamDownloadE2E {
 
     /** events.jsonl with JSON's `\/` escapes undone, so URL matching works. */
     private fun eventsText(): String = rawEvents().replace("\\/", "/")
+
+    /** [eventsText] for the lines appended at or after [offset] (raw chars). */
+    private fun eventsSince(offset: Int): String {
+        val raw = rawEvents()
+        return (if (raw.length > offset) raw.substring(offset) else "").replace("\\/", "/")
+    }
 
     private fun waitFor(timeoutMs: Long, check: () -> Boolean): Boolean {
         val end = System.currentTimeMillis() + timeoutMs
@@ -202,6 +214,78 @@ class StreamDownloadE2E {
             } finally {
                 try { s.close() } catch (_: Exception) {}
             }
+        }
+    }
+
+    private fun err(msg: String): Nothing = throw AssertionError(msg)
+
+    // v1.9.42 E2E: same implementation as MediaPipelineE2E, kept independent.
+    private class E2eHttpServer(private val root: File, private val delayMs: Long = 0) {
+        private val socket = ServerSocket(0, 4, InetAddress.getByName("127.0.0.1"))
+        val port: Int get() = socket.localPort
+        val hits = java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.atomic.AtomicInteger>()
+        @Volatile private var running = true
+
+        fun start(): E2eHttpServer {
+            java.lang.Thread({
+                while (running) {
+                    val client = try { socket.accept() } catch (_: Exception) { break }
+                    java.lang.Thread({ handle(client) }, "e2e-http-client").apply {
+                        isDaemon = true
+                        start()
+                    }
+                }
+            }, "e2e-http").apply {
+                isDaemon = true
+                start()
+            }
+            return this
+        }
+
+        private fun handle(client: java.net.Socket) {
+            try {
+                client.use { c ->
+                    c.soTimeout = 10_000
+                    val reader = c.getInputStream().bufferedReader()
+                    val requestLine = reader.readLine() ?: return
+                    var line: String?
+                    do {
+                        line = reader.readLine()
+                    } while (!line.isNullOrEmpty())
+                    val rel = requestLine.split(" ").getOrNull(1)
+                        ?.substringBefore('?')?.trimStart('/') ?: return
+                    val out = c.getOutputStream()
+                    val path = File(root, rel)
+                    if (!rel.contains("..") && path.isFile) {
+                        if (delayMs > 0 && !rel.endsWith(".m3u8")) java.lang.Thread.sleep(delayMs)
+                        val bytes = path.readBytes()
+                        val type = when {
+                            rel.endsWith(".m3u8") -> "application/vnd.apple.mpegurl"
+                            rel.endsWith(".ts") -> "video/mp2t"
+                            else -> "video/mp4"
+                        }
+                        out.write(
+                            ("HTTP/1.1 200 OK\r\nContent-Type: $type\r\n" +
+                                "Content-Length: ${bytes.size}\r\nConnection: close\r\n\r\n")
+                                .toByteArray(),
+                        )
+                        out.write(bytes)
+                        hits.computeIfAbsent(rel) { java.util.concurrent.atomic.AtomicInteger() }.incrementAndGet()
+                    } else {
+                        out.write(
+                            "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                                .toByteArray(),
+                        )
+                    }
+                    out.flush()
+                }
+            } catch (_: Exception) {
+            }
+        }
+
+        fun stop() {
+            running = false
+            try { socket.close() } catch (_: Exception) {}
         }
     }
 }
